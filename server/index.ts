@@ -11,7 +11,13 @@ import type { ServerBuild } from 'react-router'
 // 没人在服务端调用到才没出过问题；改成从这个零依赖的小模块导入，从结构上
 // 消除这个隐患。
 import { filterSensitiveData } from '../src/config/filterSensitiveData'
-import { type UpstreamPump, pumpPassthrough, pumpUpstream, resolveWsToken } from './ws/proxy'
+import {
+  type UpstreamPump,
+  type WsFrame,
+  pumpPassthrough,
+  pumpUpstream,
+  resolveWsToken,
+} from './ws/proxy'
 
 // vite.config.ts 把 react-dom 打进了 build/server/index.js（noExternal），
 // 那段代码在运行时读 process.env.NODE_ENV 来决定用生产版还是开发版实现。
@@ -212,7 +218,7 @@ const server = Bun.serve<WsData>({
       }
     },
     message(ws, message) {
-      ws.data.pump?.forward(message as string | ArrayBufferLike)
+      ws.data.pump?.forward(message as WsFrame)
     },
     close(ws, code, reason) {
       ws.data.pump?.close(code, reason)
