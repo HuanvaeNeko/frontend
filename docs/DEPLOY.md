@@ -124,7 +124,7 @@ curl -s -o /dev/null -D - https://huanvae.cn/ | grep -i cf-cache-status
 ## 📡 Cloudflare 侧配置
 
 - **Tunnel ingress** 用 Cloudflare 面板托管（remote-managed tunnel），把域名映射到 `http://app:3000`。
-- **落地页 HTML 边缘缓存（Cache Rule `huanvae-landing-html`，2026-11-29 新增）**：表达式 `(http.request.uri.path eq "/" or http.request.uri.path eq "/downloads") and http.request.method eq "GET"`；Cache eligibility = Eligible for cache，Edge TTL = Override origin 10 分钟（Free 版实测生效，不是 2 小时下限），Browser TTL = respect origin headers。实测效果：`GET /` 第二次起 `cf-cache-status: HIT`，TTFB 从 ~1.0 s 降到 ~0.26 s；带 `app-theme` / `app-language` cookie 同样 HIT（Free 版缓存键只看 URL，不因 cookie 旁路）；`/healthz`、`/api/*`、`/manifest.json`、`/app/*` 仍是 `DYNAMIC`，`/sw.js` 仍是 `BYPASS`，`/assets/*` 仍是 `HIT`。**每次部署后必须 purge**，见「部署后清理边缘缓存」。
+- **落地页 HTML 边缘缓存（Cache Rule `huanvae-landing-html`，2026-11-29 新增）**：表达式 `(http.request.uri.path eq "/" or http.request.uri.path eq "/downloads") and http.request.method eq "GET" and not http.cookie contains "app-language=en-US"`；Cache eligibility = Eligible for cache，Edge TTL = Override origin 10 分钟（Free 版实测生效，不是 2 小时下限），Browser TTL = respect origin headers。实测效果：`GET /` 第二次起 `cf-cache-status: HIT`，TTFB 从 ~1.0 s 降到 ~0.26 s；带 `app-theme` 或 `app-language=zh-CN` cookie 同样 HIT（Free 版缓存键只看 URL，不因 cookie 旁路）；带 `app-language=en-US` 的请求不匹配这条规则（`DYNAMIC`，回源用英文 SSR——应用按这个 cookie 决定 SSR 语言，见 `docs/I18N.md`；2026-11-30 加的例外）；`/healthz`、`/api/*`、`/manifest.json`、`/app/*` 仍是 `DYNAMIC`，`/sw.js` 仍是 `BYPASS`，`/assets/*` 仍是 `HIT`。**每次部署后必须 purge**，见「部署后清理边缘缓存」。
   - 标识：zone `huanvae.cn` = `04dfd9ffd63d3fd1f76b11a82957e3de`；规则 ID `86e6f048696a4f2a9ff1d4b7cce7c196`；所在 ruleset（`http_request_cache_settings` 入口）ID `e82c0ece40824e0d90e86a8db1616e4c`。
   - 回滚（二选一，都只影响缓存行为，不影响功能）：面板 **huanvae.cn → Caching → Cache Rules → huanvae-landing-html → 禁用或删除**；或 CLI 删掉这一条规则：`cf rulesets rules delete 86e6f048696a4f2a9ff1d4b7cce7c196 --zone 04dfd9ffd63d3fd1f76b11a82957e3de --ruleset-id e82c0ece40824e0d90e86a8db1616e4c`（也可用 `cf rulesets delete e82c0ece40824e0d90e86a8db1616e4c --zone 04dfd9ffd63d3fd1f76b11a82957e3de` 删掉整个入口 ruleset，目前里面只有这一条规则）。回滚后 `/` 回到 `DYNAMIC`，每次请求都回源，只是 TTFB 变长。
 - **`/sw.js` 不需要额外的 CF 规则**：CF 默认按扩展名缓存 `.js`，但会尊重 origin 的 `Cache-Control: no-cache, no-store, must-revalidate`（`server/index.ts` 设置），边缘状态实测为 `BYPASS`。
@@ -157,13 +157,13 @@ curl -s http://<host>/healthz   # 期望返回 "ok"，状态码 200
 
 **原因**：`/sw.js` 被 Cloudflare 边缘缓存住了。
 
-**解决**：确认 CF 面板对 `/sw.js` 有 Cache Rule Bypass；本地可用 `curl -I` 确认 `Cache-Control: no-store`。
+**解决**：`/sw.js` 不需要额外的 CF 规则——CF 会尊重 origin 的 `Cache-Control: no-cache, no-store, must-revalidate`（`server/index.ts` 设置），边缘状态实测为 `BYPASS`。验证要用 GET：`curl -s -o /dev/null -D - https://huanvae.cn/sw.js | grep -iE 'cache-control|cf-cache-status'`（HEAD 不匹配缓存规则，状态没有参考价值）。
 
 ### 4. 视频会议无法获取摄像头/麦克风权限，浏览器没有任何报错
 
 **原因**：`Permissions-Policy` 响应头的 `camera` / `microphone` 没有允许 `self`——浏览器会静默拒绝权限请求，不会有任何报错提示。
 
-**解决**：`curl -I` 检查响应头是否包含 `Permissions-Policy: camera=(self), microphone=(self), geolocation=()`。
+**解决**：`curl -s -o /dev/null -D - https://huanvae.cn/ | grep -i permissions-policy`，应为 `camera=(self), microphone=(self), geolocation=()`。
 
 ### 5. API 请求失败
 
@@ -188,7 +188,7 @@ curl -s http://<host>/healthz   # 期望返回 "ok"，状态码 200
 ## 💡 提示
 
 - 首次 `docker compose up -d --build` 需要完整构建镜像，可能需要几分钟；后续增量构建通常更快
-- 部署前建议先本地跑一遍 `bun run build && bun run start`，用 `curl -IL` 确认响应头、健康检查、尾斜杠重定向都符合预期
+- 部署前建议先本地跑一遍 `bun run build && bun run start`，用 `curl -s -o /dev/null -D - http://localhost:3000/` 确认响应头、健康检查、尾斜杠重定向都符合预期
 - 可以通过 `docker compose logs -f app` 查看运行日志
 - `public/og.png`、`apple-touch-icon.png`、`icon-*.png` 由 `scripts/og-image/generate.sh` 生成（Chromium 栅格化 `logo.svg` + Pillow 合成），不要手改这些 PNG；改了 logo 或文案就重跑脚本
 
