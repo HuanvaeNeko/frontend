@@ -31,6 +31,22 @@ describe('themeInitScript', () => {
     expect(root().style.getPropertyValue('--primary')).toBe('#ff5577')
     expect(root().style.getPropertyValue('--white-alpha-90')).toBe('rgba(20, 23, 28, 0.9)')
   })
+  it('界面动画开关在首帧前就落成 reduce-motion（关了动画的人不该先看到 hero 播一半再定格）', () => {
+    run()
+    expect(root().classList.contains('reduce-motion')).toBe(false)
+    expect(root().style.getPropertyValue('--animation-duration')).toBe('1')
+
+    localStorage.setItem('app-settings', JSON.stringify({ state: { animationsEnabled: false } }))
+    run()
+    expect(root().classList.contains('reduce-motion')).toBe(true)
+    expect(root().style.getPropertyValue('--animation-duration')).toBe('0')
+
+    // 正对照：重新打开动画后 class 要被摘掉，不能只加不减
+    localStorage.setItem('app-settings', JSON.stringify({ state: { animationsEnabled: true } }))
+    run()
+    expect(root().classList.contains('reduce-motion')).toBe(false)
+    expect(root().style.getPropertyValue('--animation-duration')).toBe('1')
+  })
   it('custom + light：写浅色那份', () => {
     localStorage.setItem('huanvae.theme', JSON.stringify({ state: { config: { preset: 'custom', customColors: { primary: '#e11d48' } }, snapshot: { light: { '--primary': '#bc002c' }, dark: { '--primary': '#ff5577' } } } }))
     run()

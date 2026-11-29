@@ -234,6 +234,9 @@ const zhCN = {
       latestRelease: '最新版本',
       releasedOn: '发布于 {date}',
     },
+    footer: {
+      copyright: '© {year} Huanvae Chat。保留所有权利。',
+    },
   },
   settings: {
     title: '设置中心',
@@ -863,6 +866,9 @@ const enUS = {
       download: 'Download',
       latestRelease: 'Latest release',
       releasedOn: 'Released on {date}',
+    },
+    footer: {
+      copyright: '© {year} Huanvae Chat. All rights reserved.',
     },
   },
   settings: {

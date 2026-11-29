@@ -77,7 +77,9 @@ export default function ServiceWorkerUpdater({ checkInterval = 60_000 }: Service
     // 控制本页的 SW 被换掉了（别的标签页激活了新版本，或上面的静默接管）。
     // 若新 SW 不是本页的构建，旧预缓存已随它激活被清空，之后再懒加载旧哈希的 chunk
     // 会 404——本页也要尽快（在安全时机）刷新。
-    // 首次访问时页面原本不受控，sw.ts 也没有 clients.claim()，不会走到这里。
+    // 首次访问时页面原本不受控：sw.ts 在 activate 里 clients.claim() 接管已打开的页面，
+    // 所以首次安装也会走到这里——但 wasControlled 为 false，直接返回，不算一次更新
+    // （否则每个新访客都会被提示「有新版本」）。
     const wasControlled = !!sw.controller
     const onControllerChange = async () => {
       if (!wasControlled) return
@@ -101,7 +103,8 @@ export default function ServiceWorkerUpdater({ checkInterval = 60_000 }: Service
           const worker = registration.installing
           if (!worker) return
           const onStateChange = () => {
-            // 有 controller 才是「更新」；首次安装时页面不受控，不算
+            // 有 controller 才是「更新」；首次安装时页面还不受控（sw.ts 的 clients.claim()
+            // 在 activate 里，晚于 installed 这个状态），不算
             if (worker.state === 'installed' && sw.controller) void onNewWorkerInstalled(worker)
           }
           worker.addEventListener('statechange', onStateChange)

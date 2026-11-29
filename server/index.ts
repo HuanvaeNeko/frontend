@@ -11,6 +11,7 @@ import type { ServerBuild } from 'react-router'
 // 没人在服务端调用到才没出过问题；改成从这个零依赖的小模块导入，从结构上
 // 消除这个隐患。
 import { filterSensitiveData } from '../src/config/filterSensitiveData'
+import { withHtmlCacheHeaders } from './htmlCacheHeaders'
 import {
   type UpstreamPump,
   type WsFrame,
@@ -201,7 +202,12 @@ const server = Bun.serve<WsData>({
     // 阶段 1 无限流/日志需求，故未读取；阶段 2 的 Redis 限流必须读它，
     // 否则会把所有用户当成同一个 IP。
 
-    return withSecurityHeaders(await handler(request))
+    // 落地页 HTML 加 Cache-Control: no-cache（原因与边界见 ./htmlCacheHeaders.ts）。
+    // 必须放在 handler 之后：只有拿到真实响应才知道状态码 / Content-Type / 有无 Set-Cookie。
+    // 静态文件 / 健康检查在前面各自 return；走 handler 的 BFF 路由（如 /api/session）
+    // 返回 JSON 且带 Set-Cookie，会被 withHtmlCacheHeaders 的条件全部过滤掉。
+    const response = await handler(request)
+    return withSecurityHeaders(withHtmlCacheHeaders(request.method, url.pathname, response))
   },
   websocket: {
     open(ws) {

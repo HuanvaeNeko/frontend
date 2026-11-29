@@ -363,6 +363,82 @@
   50% { transform: scale(1.1); opacity: 0.9; }
 }
 
+/* ============================================
+   首屏 hero 入场动画（纯 CSS，不依赖 JS）
+   ============================================ */
+/* 为什么是 CSS 而不是 GSAP：GSAP 是 hydration 之后才动态 import 的，而 SSR 出来的 hero
+   从首帧起就是可见的。原来 `gsap.from(..., autoAlpha: 0)` 会先把已经可见的内容拉回
+   opacity 0 再淡入 —— 生产实测桌面冷启动 h1 在 1.2–2.0 s 可见、2.4 s 消失、2.7–3.6 s
+   才回来；移动端限速下 3.05 s 可见、4.48 s 消失、~5 s 回来。改成 keyframes 之后动画在
+   样式生效的第一帧就开始，LCP 不再等 JS；总时长压在 ~800 ms 内。
+   动画只改 opacity / transform（合成器属性），不触发布局；fill-mode 用 backwards 而不是
+   forwards：结束后要把 transform 还给内联样式（磁吸按钮靠 gsap 写内联 transform），
+   forwards 会让动画值永久压过内联样式。 */
+@keyframes hero-rise {
+  from { opacity: 0; transform: translate3d(0, 24px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes hero-orb-in {
+  from { opacity: 0; transform: scale(0.72); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+[data-gsap="hero-badge"],
+[data-gsap="hero-title"],
+[data-gsap="hero-description"],
+[data-gsap="hero-actions"] > * {
+  animation: hero-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* 标题（LCP 元素）零延迟；其余按原来的出场顺序错开 */
+[data-gsap="hero-badge"] {
+  animation-duration: 500ms;
+}
+
+[data-gsap="hero-description"] {
+  animation-delay: 160ms;
+  animation-duration: 560ms;
+}
+
+[data-gsap="hero-actions"] > * {
+  animation-delay: 260ms;
+  animation-duration: 440ms;
+}
+
+[data-gsap="hero-actions"] > *:nth-child(2) {
+  animation-delay: 310ms;
+}
+
+[data-gsap="hero-actions"] > *:nth-child(3) {
+  animation-delay: 360ms;
+}
+
+[data-gsap="hero-orb"] {
+  animation: hero-orb-in 800ms ease-out backwards;
+}
+
+/* 减少动画：hero 直接以最终状态出现。上面 .reduce-motion 的 !important 只把时长压到
+   0.01ms、不清 delay，带 delay 的元素会在 opacity 0 上多停几百毫秒，所以这里显式 animation: none。
+   两条都写：媒体查询覆盖系统设置，类覆盖设置里的「界面动画」开关（SettingsSync 挂在 html 上）。 */
+@media (prefers-reduced-motion: reduce) {
+  [data-gsap="hero-badge"],
+  [data-gsap="hero-title"],
+  [data-gsap="hero-description"],
+  [data-gsap="hero-actions"] > *,
+  [data-gsap="hero-orb"] {
+    animation: none;
+  }
+}
+
+.reduce-motion [data-gsap="hero-badge"],
+.reduce-motion [data-gsap="hero-title"],
+.reduce-motion [data-gsap="hero-description"],
+.reduce-motion [data-gsap="hero-actions"] > *,
+.reduce-motion [data-gsap="hero-orb"] {
+  animation: none;
+}
+
 @layer utilities {
   .animate-shake {
     animation: shake 0.5s ease-in-out;

@@ -13,7 +13,13 @@ import { isAppAsset } from '../lib/bffPrefixes'
 declare const self: ServiceWorkerGlobalScope
 
 // 过滤掉不该被 precache 的 URL。
-// 机制沿用自迁移前的 Serwist 实现：对 self.__WB_MANIFEST 做一次白名单式过滤。
+// 机制沿用自迁移前的 Serwist 实现：对 self.__WB_MANIFEST 做一次黑名单式过滤。
+// 注意 self.__WB_MANIFEST 到这里时已经不是 build/client 下的全部 js/css：
+// vite.config.ts 的 injectManifest.manifestTransforms 在构建期就把它裁成了
+// 「应用外壳」（entry.client 静态 import 闭包 + 路由清单 + 全部 css，推导逻辑与
+// 理由见 src/app/swPrecacheShell.ts 顶部注释）。安装期只装外壳，其余 chunk 由
+// 页面按需加载、靠下面 static-resources 运行时路由边用边缓存；这里的过滤是
+// 最后一道保险，不再是唯一的裁剪点。
 // 列表内容已重新调研（不是照抄迁移前的 6 项）——见迁移记录：
 // - `_buildManifest.js` / `_ssgManifest.js` / `_clientMiddlewareManifest.json` /
 //   `/_global-error`：Next.js 构建产物 / App Router 保留路由名，RR8 + Vite
@@ -32,7 +38,7 @@ declare const self: ServiceWorkerGlobalScope
 // 注 1：当前 vite-plugin-pwa 的 injectManifest.globPatterns 用的是官方默认值
 // `**/*.{js,wasm,css,html}`（未在 vite.config.ts 里覆盖，与 spike 验证过的
 // 配置一致），本身就不会把 .json 纳入 self.__WB_MANIFEST——这两条目前不会
-// 命中任何真实 precache 条目（已用真实构建验证：108 个 precache 条目清一色
+// 命中任何真实 precache 条目（已用真实构建验证：裁剪后的 precache 条目清一色
 // 是 assets/*.js 与 assets/*.css）。保留它们是防止将来 globPatterns 改宽之后
 // 这两个"必须实时"的文件被静默 precache 而不易察觉，而不是应付当前已知的
 // 404 风险。
@@ -73,6 +79,33 @@ const BUILD_VERSION: string | null =
 
 precacheAndRoute(precacheEntries)
 
+if (BUILD_VERSION === null) {
+  // 正常构建不会走到这里（vite.config.ts 在 buildApp 结束后会断言最终 sw.js 里有路由清单，
+  // 没有就让构建失败）。真走到了说明有人在别的地方改了 precache 清单，而页面靠
+  // GET_VERSION 识别构建版本，拿不到就会把每次新 SW 都当成「别的构建」、永远提示刷新。
+  console.warn('[SW] precache 清单里没有 assets/manifest-<version>.js，GET_VERSION 将返回 null')
+}
+
+// clientsClaim：激活后立刻接管所有已打开的同源页面。SW 规范默认只接管「激活之后
+// 新导航」的页面，所以之前首页首次访问永远不受控——SW 装好了也要等第二次导航才
+// 生效，这之间加载的懒 chunk 一个都不会进运行时缓存，离线时首屏之外的页面全白。
+// claim 没有额外副作用：被接管的页面后续请求只是多经一层 SW（命中 precache /
+// 运行时缓存就直接返回，否则放行网络）；ServiceWorkerUpdater 的 controllerchange
+// 处理对「页面原本不受控」的首次接管本来就直接返回，不会被当成一次更新。
+//
+// workbox 的 clientsClaim() 住在 workbox-core，而 workbox-core 只是 workbox-* 的
+// 传递依赖、不在 package.json 里，不想为一个一行的 helper 新增直接依赖，所以按它
+// 的源码内联（它就是 self.addEventListener('activate', () => self.clients.claim())），
+// 多包一层 waitUntil 让 SW 在 claim 完成前不会被浏览器回收。
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim())
+})
+
+// 故意不调 skipWaiting()：新 SW 装好后必须等页面点头（ServiceWorkerUpdater 对
+// 「同一次构建」的新 SW 立刻发 SKIP_WAITING；不同构建的等路由切换 / 标签页隐藏时
+// 再 applyUpdate）。原因是不同构建的新 SW 一旦激活，workbox-precaching 会删掉旧构建
+// 的 precache 条目，而旧页面还在懒加载旧 hash 的 chunk，那些请求会 404。
+
 // ============================================
 // 运行时缓存：字体 / 图片 / 未进 precache 的脚本与样式
 // ============================================
@@ -83,8 +116,11 @@ precacheAndRoute(precacheEntries)
 // 漏迁移——workbox 没有现成的"默认缓存集合"可以直接替换，必须手写等价规则，
 // 这一段就是补上的部分（review 发现的具体回归点）。
 //
-// 已用真实构建核实需要覆盖什么：`build/client/assets/` 下 167 个文件，
-// 108 个（106 js + 2 css）已被上面的 precache 覆盖，剩下 59 个是字体
+// 已用真实构建核实需要覆盖什么：`build/client/assets/` 下 216 个文件（2026-11
+// 构建统计：154 js + 3 css + 59 字体）。安装期 precache 只装外壳——entry.client
+// 静态闭包里的 7 个 js + 1 个路由清单 + 全部 3 个 css，共 11 个；其余 146 个 js
+// 是登录后才会按需加载的业务 chunk，全靠下面 static-resources 这条规则边用边缓存；
+// 另有 59 个是字体
 // （20 ttf + 20 woff + 19 woff2，`katex` 依赖的数学公式渲染字体，经 Vite
 // 处理后带 hash 落在 assets/ 下）——这 59 个文件不在 precache 的 glob
 // （`**/*.{js,wasm,css,html}` 不含字体扩展名）里，也没有任何运行时路由兜底，
@@ -147,10 +183,13 @@ registerRoute(
   })
 )
 
-// 脚本/样式：当前 106+2=108 就是这次构建全部的 js/css，precache 已经
-// 100% 覆盖，这条规则现阶段不会有实际命中——保留作为版本切换瞬间（旧 SW
-// 的 precache 清单里还没有新部署刚产出的某个 chunk）之类边缘场景的兜底网。
-// 同样必须限定"应用自己的资源" + 加过期，避免变成一个悄悄增长的无界缓存。
+// 脚本/样式：precache 现在只装外壳，所以这条规则不是兜底，而是所有懒加载
+// chunk（登录后业务页面的 146 个 js）在离线时还能用的唯一依靠——第一次走网络
+// 并写进缓存，之后 StaleWhileRevalidate 先回缓存、后台刷新。maxEntries 给到 256
+// 是为了装得下整站 chunk（默认 64 会在用到一半时开始 LRU 淘汰）。同样必须限定
+// "应用自己的资源" + 加过期，避免变成一个悄悄增长的无界缓存。
+// 版本切换瞬间（旧 SW 的 precache 清单里还没有新部署刚产出的某个 chunk）之类的
+// 边缘场景也靠它兜住。
 registerRoute(
   ({ request, url }) =>
     isAppAsset(url, self.location.origin) && (request.destination === 'script' || request.destination === 'style'),
@@ -158,7 +197,7 @@ registerRoute(
     cacheName: 'static-resources',
     plugins: [
       new CacheableResponsePlugin({ statuses: [0, 200] }),
-      new ExpirationPlugin({ maxEntries: 64, maxAgeSeconds: 60 * 60 * 24 }),
+      new ExpirationPlugin({ maxEntries: 256, maxAgeSeconds: 60 * 60 * 24 }),
     ],
   })
 )
@@ -187,7 +226,7 @@ const OFFLINE_CACHE = 'offline-fallback'
 // /~offline 发一次真实网络请求（该路由是 ssr: true 下动态渲染的，见下方
 // "离线兜底页"一节），一旦这次请求失败（网络瞬时抖动，或那条路由自己 SSR
 // 报错），会连累上面 precacheAndRoute() 的 install 一起判定失败：不是"没有
-// 离线兜底页"这么轻，而是 109 条 precache 全部落空、字体/图片/脚本运行时
+// 离线兜底页"这么轻，而是整份外壳 precache 全部落空、字体/图片/脚本运行时
 // 缓存规则也全部不会注册，SW 直接没装上。迁移前的 Serwist 实现能避开这个
 // 坑是因为离线页当时是构建期产出的静态文件、走的是 precache 白名单机制（见
 // 上面 PRECACHE_SKIP_PATTERNS 的注释）；现在它是运行时抓取，不能照搬同一套
