@@ -21,6 +21,26 @@ function whenIdle(cb: () => void): () => void {
   return () => window.clearTimeout(id)
 }
 
+/** Navigator 上三个还没进 lib.dom 的字段 */
+type DeviceNavigator = Navigator & {
+  connection?: { saveData?: boolean }
+  deviceMemory?: number
+}
+
+/**
+ * 受限设备不加载 three（backdropScene chunk 538 KB，加上 WebGL 渲染对这些设备是纯负担）：
+ * - 省流量模式（Save-Data）；
+ * - `navigator.deviceMemory` 存在且小于 4 GB（Chrome / Android 上有，iOS / 桌面 Safari 没有 → 不拦）；
+ * - 小屏触屏：粗指针（手机 / 平板）且视口宽度小于 1024。
+ * 三个条件任一命中就不加载场景；外壳 div 照常渲染，层叠与遮罩透明度不变。
+ */
+export function backdropBlockedByDevice(nav: DeviceNavigator = navigator, win: Window = window): boolean {
+  if (nav.connection?.saveData === true) return true
+  if (typeof nav.deviceMemory === 'number' && nav.deviceMemory < 4) return true
+  if (win.matchMedia('(pointer: coarse)').matches && win.innerWidth < 1024) return true
+  return false
+}
+
 /**
  * 全局粒子背景外壳：只算「该画哪一种背景」，场景本体在 `./backdropScene` 里按需加载。
  *
@@ -42,6 +62,7 @@ export default function GlobalThreeBackdrop() {
     const container = containerRef.current
     if (!container || !variant) return
     if (!window.WebGLRenderingContext) return
+    if (backdropBlockedByDevice()) return
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const isDark = theme === 'dark' || (theme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)

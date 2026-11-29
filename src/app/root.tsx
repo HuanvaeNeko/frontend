@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import Cookies from 'js-cookie'
 import {
   Links,
@@ -8,20 +8,22 @@ import {
   ScrollRestoration,
   isRouteErrorResponse,
   useRouteError,
+  useRouteLoaderData,
 } from 'react-router'
-import type { LinksFunction, MetaFunction } from 'react-router'
-import NotFoundView from '@/components/common/NotFoundView'
+import type { LinksFunction, LoaderFunctionArgs, MetaFunction } from 'react-router'
 import ServiceWorkerUpdater from '@/components/common/ServiceWorkerUpdater'
-import SoundProvider from '@/components/providers/SoundProvider'
 import GlobalThreeBackdrop from '@/components/three/GlobalThreeBackdrop'
-import { Toaster } from '@/components/ui/toaster'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { useSettingsStore } from '@/features/settings/store/settingsStore'
 import { ThemeProvider } from '@/features/theme/ThemeProvider'
-import { setNotificationSound, setSoundEnabled, setSoundVolume } from '@/hooks/useSound'
+import { DEFAULT_LOCALE, type AppLocale } from '@/i18n/messages'
+import { APP_LANGUAGE_COOKIE, localeFromCookieHeader } from '@/i18n/serverLocale'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import globalsHref from '@/styles/globals.css?url'
 import { themeInitScript } from './themeInitScript'
+
+/** `app-language` cookie 的属性与 `app-theme` 一致：一年、SameSite Lax、全站路径 */
+const LANGUAGE_COOKIE_OPTIONS = { expires: 365, sameSite: 'Lax', path: '/' } as const
 
 const APP_NAME = 'Huanvae Chat'
 const APP_DEFAULT_TITLE = 'Huanvae Chat - AI聊天、群聊与视频会议'
@@ -80,19 +82,37 @@ export const meta: MetaFunction = () => [
 ]
 
 /**
+ * 根 loader：只做一件事——把 `app-language` cookie 解析成 SSR 用的语言。
+ *
+ * 为什么不协商 Accept-Language：首页 HTML 要在 Cloudflare 边缘按 URL 缓存，一个 URL
+ * 一份缓存，按请求头协商出来的多语言变体会被缓存抹平；cookie 是用户在设置里显式选的
+ * 偏好（SettingsSync 写入），对同一个用户稳定。没 cookie → 默认中文，与水合后的行为一致。
+ */
+export function loader({ request }: LoaderFunctionArgs): { locale: AppLocale } {
+  return { locale: localeFromCookieHeader(request.headers.get('cookie')) }
+}
+
+/** 客户端导航时不重跑根 loader：语言只会在用户改设置时变，而那时 SettingsSync 已经写好 cookie，
+ * 下一次整页加载（SSR）自然会读到新的；当前页面的语言由 I18nProvider 跟着 settingsStore 切 */
+export function shouldRevalidate() {
+  return false
+}
+
+/**
  * 同步设置到 DOM（原 providers.tsx 的 SettingsSync，逻辑逐行保持不变）。
  *
  * 导出仅为了给 `__tests__/settingsSync.test.tsx` 提供一个可以单独 render 的入口——
- * `Layout` 里还挂着 `I18nProvider` / `SoundProvider` / `ScrollRestoration` /
- * `Scripts` 等一整套要么需要真实 Router 数据上下文、要么与本测试无关的外壳，
- * 单独导出这一个组件不改变它自己的任何行为。
+ * `Layout` 里还挂着 `I18nProvider` / `ScrollRestoration` / `Scripts` 等一整套要么需要
+ * 真实 Router 数据上下文、要么与本测试无关的外壳，单独导出这一个组件不改变它
+ * 自己的任何行为。
+ *
+ * 音效那三条 settingsStore → SoundManager 的同步线不在这里：它们跟着
+ * `SoundProvider` 搬到了 auth-layout / protected-layout（首页不出声，也不该为
+ * 了同步音效把 `@/hooks/useSound` 拉进首页的 modulepreload）。
  */
 export function SettingsSync() {
   const theme = useSettingsStore((s) => s.theme)
   const language = useSettingsStore((s) => s.language)
-  const soundEnabled = useSettingsStore((s) => s.soundEnabled)
-  const soundVolume = useSettingsStore((s) => s.soundVolume)
-  const notificationSound = useSettingsStore((s) => s.notificationSound)
   const animationsEnabled = useSettingsStore((s) => s.animationsEnabled)
 
   useEffect(() => {
@@ -125,18 +145,6 @@ export function SettingsSync() {
   }, [theme])
 
   useEffect(() => {
-    setSoundEnabled(soundEnabled)
-  }, [soundEnabled])
-
-  useEffect(() => {
-    setSoundVolume(soundVolume)
-  }, [soundVolume])
-
-  useEffect(() => {
-    setNotificationSound(notificationSound)
-  }, [notificationSound])
-
-  useEffect(() => {
     const root = document.documentElement
     if (animationsEnabled) {
       root.classList.remove('reduce-motion')
@@ -149,9 +157,14 @@ export function SettingsSync() {
 
   useEffect(() => {
     if (!language || language === 'auto') {
+      // auto 时 SSR 没法知道浏览器语言（不看 Accept-Language，首页 HTML 要按 URL 在边缘
+      // 缓存），删掉 cookie 让下一次 SSR 回退默认中文，和以前一样由水合后的 navigator.language 决定
+      Cookies.remove(APP_LANGUAGE_COOKIE, LANGUAGE_COOKIE_OPTIONS)
       document.documentElement.lang = navigator.language || 'zh-CN'
       return
     }
+    // 显式选了语言：写 cookie，下一次整页加载的 SSR（根 loader）就按它渲染
+    Cookies.set(APP_LANGUAGE_COOKIE, language, LANGUAGE_COOKIE_OPTIONS)
     document.documentElement.lang = language
   }, [language])
 
@@ -159,8 +172,12 @@ export function SettingsSync() {
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  // SSR 的语言来自根 loader（app-language cookie），<html lang> 与 I18nProvider 的首帧都用它；
+  // 没有 loader 数据（测试里单独渲染）时按默认中文
+  const rootData = useRouteLoaderData('root')
+  const locale: AppLocale = rootData?.locale ?? DEFAULT_LOCALE
   return (
-    <html lang="zh-CN" className="h-full" suppressHydrationWarning>
+    <html lang={locale} className="h-full" suppressHydrationWarning>
       <head>
         {/* charset 必须是 head 的第一个标签：Next 以前会自动注入，RR 不会，
             漏掉会让整站中文在浏览器里变成乱码（已实测复现）。 */}
@@ -171,15 +188,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="h-full">
-        <I18nProvider>
-          <SoundProvider>
-            <GlobalThreeBackdrop />
-            <SettingsSync />
-            <ThemeProvider />
-            <div className="relative z-10 h-full">{children}</div>
-            <Toaster />
-            <ServiceWorkerUpdater />
-          </SoundProvider>
+        {/* 音效（SoundProvider）与 toast 容器（Toaster）不在这里：它们跟着需要它们的
+            路由挂在 auth-layout / protected-layout（见 components/providers/FeedbackProvider），
+            否则 sonner 和音效库会进首页的 modulepreload。 */}
+        <I18nProvider initialLocale={locale}>
+          <GlobalThreeBackdrop />
+          <SettingsSync />
+          <ThemeProvider />
+          <div className="relative z-10 h-full">{children}</div>
+          <ServiceWorkerUpdater />
         </I18nProvider>
         <ScrollRestoration />
         <Scripts />
@@ -204,11 +221,19 @@ export default function App() {
   return <Outlet />
 }
 
+/**
+ * 404 / 出错页只在出错时才渲染，但它静态 import 了 motion/react（138 KB）和 lucide
+ * 图标；以前经由 root 的静态 import 进了每一个页面的 modulepreload（首页为它多下
+ * ~150 KB）。改为真正出错时再加载：SSR 出错时先渲染空占位，客户端水合后再补上。
+ */
+const NotFoundView = lazy(() => import('@/components/common/NotFoundView'))
+
 export function ErrorBoundary() {
   const error = useRouteError()
-  if (isRouteErrorResponse(error) && error.status === 404) {
-    return <NotFoundView />
-  }
-  console.error(error)
-  return <NotFoundView />
+  if (!(isRouteErrorResponse(error) && error.status === 404)) console.error(error)
+  return (
+    <Suspense fallback={null}>
+      <NotFoundView />
+    </Suspense>
+  )
 }
