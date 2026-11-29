@@ -5,7 +5,7 @@ import { miniappsApi } from '@/features/miniapps/api/miniapps'
 import { oauthApi } from '@/features/oauth/api/oauth'
 import MiniappsRoute from '../miniapps'
 
-// `EmptyContent` 不是本文件要测的东西，原因同 bots.test.tsx：换成探针避免 framer-motion
+// `EmptyContent` 不是本文件要测的东西，原因同 bots.test.tsx：换成探针避免 motion
 // 淡入动画在 RTL cleanup() 卸载时抛出没人接的 AbortError（vitest Unhandled Rejection 噪音）。
 vi.mock('@/components/shell/EmptyContent', () => ({
   EmptyContent: () => null,

@@ -9,7 +9,7 @@ import { MessageList } from '../MessageList'
  * 消息区：跨天插入日期分隔条；好友消息的头像是好友本人（图 / 首字母），不是一律「U」。
  */
 vi.mock('@/i18n/I18nProvider', () => ({ useI18n: () => ({ locale: 'zh-CN', t: (key: string) => key }) }))
-vi.mock('framer-motion', async () => {
+vi.mock('motion/react', async () => {
   const react = await import('react')
   const strip = ({ initial: _i, animate: _a, exit: _e, transition: _t, layout: _l, ...rest }: Record<string, unknown>) => rest
   const passthrough = (tag: string) =>

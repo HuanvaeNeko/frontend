@@ -15,7 +15,7 @@ import GroupList from '../GroupList'
  * 本测试直接渲染组件，断言失败态、空态、成功态三者互不相同——只断言
  * "没有崩溃"或"渲染了点什么"不能证明三态被正确区分开。
  *
- * framer-motion 换成直通 mock：本组件的邀请列表用 `AnimatePresence` +
+ * motion 换成直通 mock：本组件的邀请列表用 `AnimatePresence` +
  * `motion.div` 做进场动画，而这里的数据是异步落地（`loadInvitations` 的
  * `useEffect`），真实动画在 `waitFor` 断言完成、测试清理卸载组件时还没跑完，
  * happy-dom 的 Animation.cancel() 会抛一个不会被任何人 catch 的
@@ -23,7 +23,7 @@ import GroupList from '../GroupList'
  * happy-dom 对 Web Animations API 的实现细节）。直通渲染成普通标签，
  * 不影响下面断言的文案/结构。
  */
-vi.mock('framer-motion', async () => {
+vi.mock('motion/react', async () => {
   const react = await import('react')
   type MotionProps = Record<string, unknown> & { children?: unknown }
   const stripMotionProps = ({

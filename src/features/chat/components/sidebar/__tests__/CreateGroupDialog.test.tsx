@@ -5,8 +5,8 @@ import { CreateGroupDialog } from '../CreateGroupDialog'
 const { createGroup, toastMock } = vi.hoisted(() => ({ createGroup: vi.fn(), toastMock: vi.fn() }))
 vi.mock('@/features/chat/store/groupStore', () => ({ useGroupStore: () => ({ createGroup }) }))
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: toastMock }), toast: toastMock }))
-// framer-motion 直通（与 GroupList.test.tsx 同一个理由：happy-dom 的 Animation.cancel 会在卸载时抛 AbortError）
-vi.mock('framer-motion', async () => {
+// motion 直通（与 GroupList.test.tsx 同一个理由：happy-dom 的 Animation.cancel 会在卸载时抛 AbortError）
+vi.mock('motion/react', async () => {
   const React = await import('react')
   const passthrough = (tag: string) => ({ children, initial: _i, animate: _a, exit: _e, variants: _v, transition: _t, layout: _l, ...rest }: Record<string, unknown> & { children?: React.ReactNode }) => React.createElement(tag, rest, children)
   return { AnimatePresence: ({ children }: { children: React.ReactNode }) => children, motion: new Proxy({}, { get: (_t, tag: string) => passthrough(tag) }) }

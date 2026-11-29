@@ -1,7 +1,7 @@
-import type { Variants, Transition, Easing } from 'framer-motion'
+import type { Variants, Transition, Easing } from 'motion/react'
 
 /**
- * Framer Motion 动画配置
+ * Motion 动画配置
  * 替代 GSAP，提供更好的 React 集成
  */
 

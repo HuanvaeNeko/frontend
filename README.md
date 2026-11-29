@@ -18,7 +18,7 @@
 - ✅ **视频通话** - WebRTC 房间创建和加入
 - ✅ **文件管理** - 文件上传下载、预签名 URL
 - ✅ **消息功能** - 分页加载、撤回、删除
-- ✅ **动画效果** - Framer Motion 流畅过渡
+- ✅ **动画效果** - Motion 流畅过渡
 - ✅ **类型安全** - 100% TypeScript 覆盖
 - ✅ **移动端适配** - 响应式设计，底部 Tab 导航
 
@@ -67,7 +67,7 @@ bun run start
 | 状态管理 | Zustand（auth/chat/friends/groups/ws） |
 | UI 组件 | shadcn/ui + Radix UI |
 | 样式 | Tailwind CSS v4 |
-| 动画 | Framer Motion |
+| 动画 | Motion（原 Framer Motion） |
 | 图标 | Lucide React |
 | 实时通信 | WebSocket + WebRTC |
 | Lint / 单测 | Biome + Vitest |

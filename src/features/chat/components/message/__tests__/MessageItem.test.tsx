@@ -26,7 +26,7 @@ vi.mock('@/i18n/I18nProvider', async () => {
   return { useI18n: () => ({ locale: 'zh-CN', t }) }
 })
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }), toast: vi.fn() }))
-vi.mock('framer-motion', async () => {
+vi.mock('motion/react', async () => {
   const react = await import('react')
   const strip = ({ initial: _i, animate: _a, exit: _e, transition: _t, layout: _l, ...rest }: Record<string, unknown>) => rest
   const passthrough = (tag: string) =>

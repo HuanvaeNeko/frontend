@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { useProfileStore } from '@/features/profile/store/profileStore'
 import { useI18n } from '@/i18n/I18nProvider'
 

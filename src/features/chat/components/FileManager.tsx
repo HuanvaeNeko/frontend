@@ -23,7 +23,7 @@ import { useToast } from '@/hooks/use-toast'
 import { storageApi, FileItem, formatFileSize, FileType, StorageLocation } from '@/api/storage'
 import { FilePreview, type PreviewFile } from '@/components/ui/file-preview'
 import { useI18n } from '@/i18n/I18nProvider'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence } from 'motion/react'
 import { cn } from '@/lib/utils'
 import {
   DropdownMenu,

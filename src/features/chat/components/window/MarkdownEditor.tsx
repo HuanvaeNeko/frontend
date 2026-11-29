@@ -15,7 +15,7 @@ import {
   EyeOff,
   Heading2,
 } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { Markdown } from '@/components/ui/markdown'
 import { useI18n } from '@/i18n/I18nProvider'
 

@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback, Fragment, type ReactNode } from 'react'
 import { useRouter, useSearchParams, useParams } from '@/lib/navigation'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence } from 'motion/react'
 import { useInterval, useEventListener, useDebounceFn } from 'ahooks'
 import {
   ArrowLeft,

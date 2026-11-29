@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ConversationItem } from '../ConversationItem'
 
 /** 没有消息时的占位原来写死英文 "No messages yet"，中文界面也露英文 */
-vi.mock('framer-motion', async () => {
+vi.mock('motion/react', async () => {
   const react = await import('react')
   const passthrough = (tag: string) =>
     react.forwardRef(function MockMotion({ initial: _i, animate: _a, exit: _e, transition: _t, layout: _l, whileHover: _h, whileTap: _w, ...rest }: Record<string, unknown>, ref: React.Ref<unknown>) {

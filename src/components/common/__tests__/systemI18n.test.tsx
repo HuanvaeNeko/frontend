@@ -25,8 +25,8 @@ vi.mock('@/i18n/I18nProvider', async () => {
   }
 })
 
-// framer-motion 直通（同 GroupList.test.tsx：happy-dom 的 Animation.cancel 会在卸载时抛没人接的 AbortError）
-vi.mock('framer-motion', async () => {
+// motion 直通（同 GroupList.test.tsx：happy-dom 的 Animation.cancel 会在卸载时抛没人接的 AbortError）
+vi.mock('motion/react', async () => {
   const react = await import('react')
   type MotionProps = Record<string, unknown> & { children?: unknown }
   const passthrough = (tag: string) =>

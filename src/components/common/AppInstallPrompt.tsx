@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence } from 'motion/react'
 import { ChevronDown, ChevronUp, Download, Globe, ShieldCheck, X } from 'lucide-react'
 import { useLocalStorageState } from 'ahooks'
 import { Badge } from '@/components/ui/badge'

@@ -1,7 +1,7 @@
 'use client'
 
 import { memo } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence } from 'motion/react'
 import { Upload } from 'lucide-react'
 import { useI18n } from '@/i18n/I18nProvider'
 
