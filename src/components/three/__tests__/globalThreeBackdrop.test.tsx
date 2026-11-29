@@ -110,6 +110,12 @@ describe('GlobalThreeBackdrop —— 什么时候加载 backdropScene', () => {
     expect(mountBackdrop.mock.calls[0]?.[1]).toMatchObject({ variant: 'app', enableMotion: false })
   })
 
+  it('/ui 预览版：开了粒子背景也不加载，Fluent 界面不叠这层装饰', async () => {
+    renderAt('/ui/chat')
+    await flushIdle()
+    expect(mountBackdrop).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['省流量', () => setNavigator('connection', { saveData: true })],
     ['deviceMemory < 4', () => setNavigator('deviceMemory', 2)],

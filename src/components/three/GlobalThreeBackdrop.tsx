@@ -8,6 +8,8 @@ const APP_ROUTE_PREFIX = '/app'
 function backdropVariant(pathname: string, particleBackground: boolean): BackdropVariant | null {
   if (pathname === '/') return 'landing'
   if (pathname.startsWith(APP_ROUTE_PREFIX)) return 'app'
+  // HIG 2 预览版（/ui）走微软的那套层级与留白，不叠粒子背景：这层装饰只属于经典界面。
+  if (pathname === '/ui' || pathname.startsWith('/ui/')) return null
   return particleBackground ? 'other' : null
 }
 

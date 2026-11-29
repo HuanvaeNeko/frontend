@@ -1,0 +1,177 @@
+import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { HigPortal } from './Portal'
+import { LiquidGlass } from './LiquidGlass'
+
+/**
+ * 菜单（HIG《Menus》）：从触发它的控件旁边浮出来的一块玻璃，项 = 图标 + 文字 + 可选快捷键。
+ * 用法：
+ *   <Menu items={[…]} onSelect={(id) => …}>
+ *     {({ open, toggle, triggerProps }) => <IconButton label="更多" {...triggerProps} onClick={toggle} … />}
+ *   </Menu>
+ * 键盘：上下箭头移动，Enter 选中，Escape 关闭并把焦点还给触发器。
+ */
+
+export interface MenuItem {
+  id: string
+  label: ReactNode
+  icon?: ReactNode
+  destructive?: boolean
+  disabled?: boolean
+  shortcut?: string
+  separatorBefore?: boolean
+}
+
+export interface MenuRenderProps {
+  open: boolean
+  toggle: () => void
+  triggerProps: {
+    'aria-haspopup': 'menu'
+    'aria-expanded': boolean
+    'aria-controls': string | undefined
+  }
+}
+
+export interface MenuProps {
+  items: readonly MenuItem[]
+  onSelect: (id: string) => void
+  children: (props: MenuRenderProps) => ReactNode
+  align?: 'start' | 'end'
+  className?: string
+}
+
+export function Menu({ items, onSelect, children, align = 'start', className }: MenuProps) {
+  const menuId = useId()
+  const [open, setOpen] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(-1)
+  const anchor = useRef<HTMLSpanElement>(null)
+  const trigger = useRef<HTMLElement | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  const close = useCallback((restoreFocus = true) => {
+    setOpen(false)
+    setActiveIndex(-1)
+    if (restoreFocus) trigger.current?.focus()
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const first = items.findIndex((item) => !item.disabled)
+    setActiveIndex(first)
+    const onPointer = (event: PointerEvent) => {
+      if (anchor.current && !anchor.current.contains(event.target as Node)) close(false)
+    }
+    const onFocusOut = (event: FocusEvent) => {
+      if (anchor.current && !anchor.current.contains(event.target as Node) && !menuRef.current?.contains(event.target as Node)) close(false)
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('focusin', onFocusOut)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('focusin', onFocusOut)
+    }
+  }, [open, items])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        close()
+        return
+      }
+      const enabled = items.map((item, index) => (item.disabled ? -1 : index)).filter((index) => index >= 0)
+      if (enabled.length === 0) return
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault()
+        const position = enabled.indexOf(activeIndex)
+        const delta = event.key === 'ArrowDown' ? 1 : -1
+        const next = position === -1 ? enabled[0] : enabled[(position + delta + enabled.length) % enabled.length]
+        setActiveIndex(next)
+        menuRef.current?.querySelectorAll<HTMLElement>('.hig-menu-item')[next]?.focus()
+      } else if (event.key === 'Enter' || event.key === ' ') {
+        const current = items[activeIndex]
+        if (current && !current.disabled) {
+          event.preventDefault()
+          onSelect(current.id)
+          close()
+        }
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, activeIndex, items, onSelect])
+
+  const toggle = () => {
+    setOpen((value) => !value)
+    trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  }
+
+  return (
+    <span ref={anchor} className={['hig-menu-anchor', className ?? ''].filter(Boolean).join(' ')} style={{ position: 'relative', display: 'inline-flex' }}>
+      {children({ open, toggle, triggerProps: { 'aria-haspopup': 'menu', 'aria-expanded': open, 'aria-controls': open ? menuId : undefined } })}
+      {open ? (
+        <HigPortal>
+          {/* portal 出去后没了锚点，所以坐标用 fixed：量一次触发器的位置就够（菜单不跟随滚动，关掉即止）。 */}
+          <MenuSurface
+            ref={menuRef}
+            id={menuId}
+            items={items}
+            activeIndex={activeIndex}
+            onHover={setActiveIndex}
+            onSelect={(id) => {
+              onSelect(id)
+              close()
+            }}
+            anchorRect={anchor.current?.getBoundingClientRect() ?? null}
+            align={align}
+          />
+        </HigPortal>
+      ) : null}
+    </span>
+  )
+}
+
+interface MenuSurfaceProps {
+  id: string
+  items: readonly MenuItem[]
+  activeIndex: number
+  onHover: (index: number) => void
+  onSelect: (id: string) => void
+  anchorRect: DOMRect | null
+  align: 'start' | 'end'
+}
+
+const MenuSurface = forwardRef<HTMLDivElement, MenuSurfaceProps>(function MenuSurface({ id, items, activeIndex, onHover, onSelect, anchorRect, align }, ref) {
+  const left = anchorRect ? (align === 'end' ? anchorRect.right : anchorRect.left) : 0
+  return (
+    <LiquidGlass
+      ref={ref}
+      as="div"
+      className="hig-menu"
+      role="menu"
+      id={id}
+      style={{ position: 'fixed', top: anchorRect ? anchorRect.bottom + 6 : 0, left, transform: align === 'end' ? 'translateX(-100%)' : undefined, margin: 0 }}
+    >
+      {items.map((item, index) => (
+        <div key={item.id}>
+          {item.separatorBefore ? <div className="hig-menu-separator" role="separator" /> : null}
+          <button
+            type="button"
+            role="menuitem"
+            className="hig-menu-item"
+            data-focused={index === activeIndex ? 'true' : undefined}
+            data-destructive={item.destructive ? 'true' : undefined}
+            disabled={item.disabled}
+            tabIndex={-1}
+            onMouseEnter={() => onHover(index)}
+            onClick={() => onSelect(item.id)}
+          >
+            {item.icon ? <span aria-hidden="true">{item.icon}</span> : null}
+            <span>{item.label}</span>
+            {item.shortcut ? <span className="hig-menu-shortcut">{item.shortcut}</span> : null}
+          </button>
+        </div>
+      ))}
+    </LiquidGlass>
+  )
+})
