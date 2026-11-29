@@ -9,6 +9,9 @@ import DownloadCenter from './DownloadCenter'
 
 export default function LandingPage() {
   const { t } = useI18n()
+  // 版权年份跟着当前时间走，不再写死 2024；年份在服务端和客户端几乎总是相同，
+  // 只有跨年那一瞬间会出现 hydration 文本不一致（React 只做文本替换，无副作用）。
+  const year = new Date().getFullYear()
 
   return (
     <main
@@ -44,7 +47,7 @@ export default function LandingPage() {
       </div>
 
       <footer className="mt-24 border-t border-slate-200/60 bg-white/40 py-12 text-center text-sm text-slate-500 backdrop-blur-sm dark:border-slate-800/60 dark:bg-slate-950/30 dark:text-slate-400">
-        <p>© 2024 Huanvae Chat. All rights reserved.</p>
+        <p>{t('landing.footer.copyright', { year })}</p>
       </footer>
     </main>
   )
