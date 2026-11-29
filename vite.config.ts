@@ -1,9 +1,10 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { reactRouter } from '@react-router/dev/vite'
 import tailwindcss from '@tailwindcss/vite'
 import { type UserConfig, defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { type PrecacheManifestEntry, describeAppShell, selectAppShell } from './src/app/swPrecacheShell.ts'
 // 带 .ts 扩展名：Vite 8 提示未来的默认 configLoader: 'native' 不解析无扩展名导入。
 import { SESSION_COOKIE_NAME } from './server/session/cookie.ts'
 import { SESSION_SELECT_BY_ID_SQL } from './server/session/sql.ts'
@@ -88,10 +89,59 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
         manifest: false,
         injectManifest: {
           globDirectory: 'build/client',
+          // 安装期只 precache 应用外壳（entry.client 静态闭包 + 路由清单 + css），其余
+          // chunk 留给 sw.ts 的运行时缓存。为什么在构建期裁、以及为什么必须读 Vite 的
+          // .vite/manifest.json，见 src/app/swPrecacheShell.ts 顶部注释。
+          // 这里拿到的 manifest 是 workbox-build 按 globPatterns 扫出来的完整清单
+          // （每项 { url, revision, size }，工作盒会在 install 时按 revision 做完整性校验），
+          // url 是相对 globDirectory 的裸路径，不带前导斜杠。
+          manifestTransforms: [
+            async (manifest: (PrecacheManifestEntry & { size: number })[]) => {
+              const viteManifestPath = 'build/client/.vite/manifest.json'
+              const viteManifest = JSON.parse(readFileSync(viteManifestPath, 'utf-8'))
+              const selection = selectAppShell(viteManifest, manifest)
+              const summary = `[vite-plugin-pwa] ${describeAppShell(selection)}`
+              // 第一轮（client 环境刚打完包）清单里还没有路由清单，是正常时序，用 warn
+              // 只是为了让人在日志里能看见两轮的差别（见 src/app/swPrecacheShell.ts）。
+              if (selection.files.routerManifest) console.info(summary)
+              else console.warn(`${summary}\n  （这一轮先产出一份缺路由清单的 sw.js，SSR 环境打完包后会再跑一轮覆盖它）`)
+              return { manifest: selection.shell }
+            },
+          ],
         },
         // 不设置 devOptions.enabled（默认 false）：dev 模式下插件不生成/不注册
         // SW，只有生产构建才产出 build/client/sw.js —— 见 Task 8 verification。
       }),
+      // 上面 manifestTransforms 要读 Vite 的 .vite/manifest.json，所以下面 build.manifest
+      // 必须为 true（@react-router/dev 读完这份文件会删掉它，只有用户配置显式为 true
+      // 才保留，见其 cleanViteManifests）。但保留的副作用是 build/client/.vite/manifest.json
+      // 会被 server/index.ts 当成普通静态文件对外提供——里面有全部源码路径，没必要
+      // 暴露。所以等整个 buildApp 结束（client + ssr 两个环境都打完、vite-plugin-pwa 的
+      // closeBundle 也跑完了）再把 .vite/ 删掉，产物目录恢复成和以前一样。
+      //
+      // 同一个钩子里顺手断言最终的 sw.js 里有 assets/manifest-<version>.js：
+      // vite-plugin-pwa 的 closeBundle 是按环境各跑一次的，第一轮（client 环境刚打完包）
+      // 清单里还没有路由清单，靠第二轮（ssr 环境）覆盖；如果哪天第二轮没了（比如改成了
+      // 没有 SSR 环境的构建），sw.ts 的 GET_VERSION 会永远回 null，页面会把每次新 SW 都
+      // 当成「别的构建」。这种情况宁可构建失败。
+      {
+        name: 'huanvae:vite-manifest-cleanup',
+        apply: 'build',
+        enforce: 'post',
+        buildApp: {
+          order: 'post',
+          async handler() {
+            const swJs = readFileSync('build/client/sw.js', 'utf-8')
+            if (!/assets\/manifest-[\w-]+\.js/.test(swJs)) {
+              throw new Error(
+                '[huanvae:vite-manifest-cleanup] build/client/sw.js 的 precache 清单里没有 assets/manifest-<version>.js：' +
+                  'vite-plugin-pwa 的 closeBundle 只跑了 client 环境那一轮，SSR 环境打完包后应该再跑一轮覆盖它。',
+              )
+            }
+            for (const dir of ['build/client/.vite', 'build/server/.vite']) rmSync(dir, { force: true, recursive: true })
+          },
+        },
+      },
     ],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
@@ -137,6 +187,10 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     },
     build: {
       sourcemap: false,
+      // 必须为 true：vite-plugin-pwa 裁 precache 清单时要读 .vite/manifest.json（见上面
+      // huanvae:clean-vite-manifest 的注释）。RR 自己也会开 manifest，但读完会删，只有这里
+      // 显式写 true 它才留着。
+      manifest: true,
       // 生产剥离 console.log，保留 error / warn（原 next.config.js 的 compiler.removeConsole）
       // 用 Vite 8 原生 oxc 路径，不引入 terser —— 见 spike 结论 §4.1
       minify: 'oxc',
