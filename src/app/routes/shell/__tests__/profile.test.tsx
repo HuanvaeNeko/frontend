@@ -17,7 +17,7 @@ vi.mock('@/features/profile/components/ProfileModal', () => ({
 
 /**
  * `EmptyContent` 本身按今天的实现继续在弹窗后面真实渲染（ProfileRoute 没有改
- * 这一点）；换成直通 mock 的是 framer-motion 这一层，不是 EmptyContent——同
+ * 这一点）；换成直通 mock 的是 motion 这一层，不是 EmptyContent——同
  * `GroupList.test.tsx` 的理由与写法：`EmptyContent` 内部的 `motion.div` 带
  * `initial`/`animate` 淡入，真实动画在断言完成、测试清理卸载组件时通常还没
  * 播完，happy-dom 的 `Animation.cancel()` 会抛一个不会被任何人 catch 的
@@ -26,7 +26,7 @@ vi.mock('@/features/profile/components/ProfileModal', () => ({
  * 与本文件要验证的关闭规则无关，纯粹是 happy-dom 对 Web Animations API 的
  * 实现细节。直通渲染成普通标签，不影响 EmptyContent 的文案/结构。
  */
-vi.mock('framer-motion', async () => {
+vi.mock('motion/react', async () => {
   const react = await import('react')
   type MotionProps = Record<string, unknown> & { children?: unknown }
   const stripMotionProps = ({

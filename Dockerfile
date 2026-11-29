@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 
-# 只装 package.json 里 dependencies 那部分（react-router / three / framer-motion /
+# 只装 package.json 里 dependencies 那部分（react-router / three / motion /
 # gsap / @sentry/react-router 等运行时用得到的包）。vite / @react-router/dev /
 # vitest / playwright / typescript / tailwindcss 这些构建期工具本来就分类在
 # devDependencies 里，`--production` 直接复用这个已有分类，不是新引入的判断。

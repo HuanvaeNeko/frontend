@@ -38,7 +38,7 @@ vi.mock('@/i18n/I18nProvider', async () => {
  * 与本文件要验证的接线逻辑无关。`forwardRef` 直通是因为 `SidebarMorePanel` 把
  * `ref` 转给它的 `motion.div`。
  */
-vi.mock('framer-motion', async () => {
+vi.mock('motion/react', async () => {
   const react = await import('react')
   type MotionProps = Record<string, unknown> & { children?: unknown }
   const stripMotionProps = ({

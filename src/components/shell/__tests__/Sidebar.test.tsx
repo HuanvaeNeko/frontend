@@ -28,7 +28,7 @@ vi.mock('@/i18n/I18nProvider', async () => {
 })
 
 /**
- * framer-motion 换成直通 mock：`SidebarMorePanel` 用 `AnimatePresence` + `motion.div`
+ * motion 换成直通 mock：`SidebarMorePanel` 用 `AnimatePresence` + `motion.div`
  * 做进/退场动画，而「钉住布局」那组用例会在动画播放中途触发下一次状态变化（例如
  * 面板刚打开就再点一次收起）。跟 `GroupList.test.tsx` 同一个理由：真实动画在
  * `waitFor` 断言完成、测试清理卸载组件时可能还没播完，happy-dom 的
@@ -38,7 +38,7 @@ vi.mock('@/i18n/I18nProvider', async () => {
  * 收起"逻辑靠这个 ref 判断点击是否落在面板内——普通函数组件接 `ref` 会静默丢失
  * 转发，还会让 React 报"Function components cannot be given refs"的警告。
  */
-vi.mock('framer-motion', async () => {
+vi.mock('motion/react', async () => {
   const react = await import('react')
   type MotionProps = Record<string, unknown> & { children?: unknown }
   const stripMotionProps = ({

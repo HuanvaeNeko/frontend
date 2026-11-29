@@ -22,7 +22,7 @@ vi.mock('@/features/chat/hooks/useRealtimeMessages', () => ({ setActiveChat: vi.
 vi.mock('@/components/ui/file-preview', () => ({ FilePreview: () => null }))
 vi.mock('../sidebar/GroupManagement', () => ({ default: () => null }))
 // 消息气泡的进场动画在卸载时被 happy-dom 取消，会抛未处理的 AbortError（同 Sidebar.test.tsx 的说明）
-vi.mock('framer-motion', async () => {
+vi.mock('motion/react', async () => {
   const react = await import('react')
   const strip = ({ initial: _i, animate: _a, exit: _e, transition: _t, variants: _v, layout: _l, whileHover: _h, whileTap: _w, ...rest }: Record<string, unknown>) => rest
   const passthrough = (tag: string) =>

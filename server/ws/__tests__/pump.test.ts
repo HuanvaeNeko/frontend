@@ -98,7 +98,7 @@ describe('pumpUpstream', () => {
     upstream().onmessage?.({ data: down })
     expect(client.sent).toEqual([down])
     const up = new Uint8Array([4, 5])
-    pump.forward(up as unknown as ArrayBufferLike)
+    pump.forward(up)
     expect(upstream().sent).toEqual([up])
   })
 

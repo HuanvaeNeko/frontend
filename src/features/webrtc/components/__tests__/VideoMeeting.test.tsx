@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MotionGlobalConfig } from 'framer-motion'
+import { MotionGlobalConfig } from 'motion/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { webrtcApi } from '../../api/webrtc'
@@ -37,7 +37,7 @@ vi.mock('@/i18n/I18nProvider', async () => {
 
 const ROOM_ID = 'ABC123'
 
-// 本组件用 framer-motion 的 WAAPI 动画，卸载时 `Animation.cancel()` 在 happy-dom 里
+// 本组件用 motion 的 WAAPI 动画，卸载时 `Animation.cancel()` 在 happy-dom 里
 // 会抛一个**异步**的 AbortError，被 vitest 记成 unhandled rejection（进程退出码非 0，
 // 但没有任何一条用例红）。跳过动画本身，与被测行为无关。
 MotionGlobalConfig.skipAnimations = true

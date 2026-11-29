@@ -5,7 +5,7 @@ import { botsApi } from '@/features/bots/api/bots'
 import BotsRoute from '../bots'
 
 // `EmptyContent` 不是本文件要测的东西（它在弹窗路由下恒渲染在内容区背后，与机器人
-// 列表/对话框的断言无关），换成探针避免动画噪音：它内部的 framer-motion `motion.div`
+// 列表/对话框的断言无关），换成探针避免动画噪音：它内部的 motion `motion.div`
 // 带 `initial`/`animate` 淡入，happy-dom 的 WAAPI polyfill 在这个淡入动画还没播完时
 // 就被 RTL `cleanup()` 卸载打断，`Animation.cancel()` 会抛一个没人接的 `AbortError`，
 // 表现为 vitest 的 Unhandled Rejection（与本文件的断言无关，纯粹是测试环境噪音）。

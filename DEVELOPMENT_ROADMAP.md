@@ -14,7 +14,7 @@
 - [x] Zustand 状态管理
 - [x] shadcn/ui + Radix UI 组件库
 - [x] Tailwind CSS v4 样式系统
-- [x] Framer Motion 动画效果
+- [x] Motion 动画效果
 - [x] WebSocket 实时通信
 - [x] 后端健康检查和维护页面
 
@@ -101,7 +101,7 @@
 | 状态 | Zustand |
 | UI | shadcn/ui + Radix UI |
 | 样式 | Tailwind CSS v4 |
-| 动画 | Framer Motion |
+| 动画 | Motion |
 | 图标 | Lucide React |
 | 通信 | WebSocket + WebRTC |
 | Lint / 单测 | Biome（Lint，格式化暂禁用）+ Vitest |

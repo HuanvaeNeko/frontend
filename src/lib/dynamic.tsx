@@ -19,6 +19,7 @@ export function dynamic<P extends object>(
   const Lazy = lazy(loader)
   const fallback = options.loading ? options.loading() : null
 
+  // biome-ignore lint/correctness/noComponentHookFactories: 这就是 next/dynamic 的形态——组件只在模块加载时创建一次，不在渲染过程中调用
   return function DynamicComponent(props: P) {
     const hydrated = useHydrated()
     if (!hydrated) return <>{fallback}</>

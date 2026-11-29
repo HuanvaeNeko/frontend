@@ -1,7 +1,7 @@
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { forwardRef } from 'react'
 import { NavLink } from 'react-router'
 import { useI18n } from '@/i18n/I18nProvider'

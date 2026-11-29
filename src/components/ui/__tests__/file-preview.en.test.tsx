@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MotionGlobalConfig } from 'framer-motion'
+import { MotionGlobalConfig } from 'motion/react'
 import { FilePreview } from '../file-preview'
 
 /**

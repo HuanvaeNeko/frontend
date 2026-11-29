@@ -23,7 +23,7 @@ vi.mock('@/i18n/I18nProvider', async () => {
 })
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }), toast: vi.fn() }))
 // 同 AiChatPage.test.tsx：进场动画在卸载时被 happy-dom 取消会抛未处理的 AbortError
-vi.mock('framer-motion', async () => {
+vi.mock('motion/react', async () => {
   const react = await import('react')
   const strip = ({ initial: _i, animate: _a, exit: _e, transition: _t, layout: _l, ...rest }: Record<string, unknown>) => rest
   const passthrough = (tag: string) =>

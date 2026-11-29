@@ -1,7 +1,7 @@
 import { Home, ArrowLeft, Ghost } from 'lucide-react'
 import { AppLink as Link } from '@/components/common/AppLink'
 import { useRouter } from '@/lib/navigation'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { ROUTES } from '@/lib/routes'
 import { useI18n } from '@/i18n/I18nProvider'
 

@@ -53,7 +53,7 @@ docs/
 - [TypeScript 文档](https://www.typescriptlang.org/docs/)
 - [shadcn/ui 文档](https://ui.shadcn.com/)
 - [Tailwind CSS 文档](https://tailwindcss.com/docs)
-- [Framer Motion 文档](https://www.framer.com/motion/)
+- [Motion 文档](https://motion.dev/)
 - [Zustand 文档](https://docs.pmnd.rs/zustand)
 - [Lucide Icons](https://lucide.dev/)
 

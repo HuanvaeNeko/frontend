@@ -4,8 +4,9 @@ import { reactRouter } from '@react-router/dev/vite'
 import tailwindcss from '@tailwindcss/vite'
 import { type UserConfig, defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { SESSION_COOKIE_NAME } from './server/session/cookie'
-import { SESSION_SELECT_BY_ID_SQL } from './server/session/sql'
+// 带 .ts 扩展名：Vite 8 提示未来的默认 configLoader: 'native' 不解析无扩展名导入。
+import { SESSION_COOKIE_NAME } from './server/session/cookie.ts'
+import { SESSION_SELECT_BY_ID_SQL } from './server/session/sql.ts'
 
 const pkg = JSON.parse(readFileSync(fileURLToPath(new URL('./package.json', import.meta.url)), 'utf-8')) as {
   version: string

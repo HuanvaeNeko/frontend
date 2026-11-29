@@ -39,6 +39,12 @@ export async function resolveWsToken(request: Request): Promise<WsAuth> {
   }
 }
 
+/**
+ * 能直接交给 WebSocket.send() 的一帧：DOM 的 BufferSource 口径。
+ * 不含 SharedArrayBuffer 上的视图——TS 7 / lib.dom 的 send() 本来就不收。
+ */
+export type WsFrame = string | ArrayBuffer | ArrayBufferView<ArrayBuffer>
+
 /** 浏览器侧连接需要的最小接口（Bun 的 ServerWebSocket 的子集） */
 export interface ClientSocket {
   send(data: string | ArrayBufferLike): void
@@ -47,7 +53,7 @@ export interface ClientSocket {
 
 export interface UpstreamPump {
   /** 浏览器 → 上游 */
-  forward(data: string | ArrayBufferView | ArrayBufferLike): void
+  forward(data: WsFrame): void
   /** 浏览器侧关了，关上游 */
   close(code?: number, reason?: string): void
 }
@@ -73,7 +79,7 @@ function relayCloseCode(code: number): number {
  */
 function createPump(url: string, client: ClientSocket, sessionId: string | undefined): UpstreamPump {
   const upstream = new WebSocket(url)
-  const queue: (string | ArrayBufferView | ArrayBufferLike)[] = []
+  const queue: WsFrame[] = []
   let open = false
 
   if (sessionId !== undefined) registerSessionSocket(sessionId, client)
