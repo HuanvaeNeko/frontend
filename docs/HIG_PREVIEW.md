@@ -1,0 +1,90 @@
+# `/ui` 预览版：Apple HIG 与 Liquid Glass
+
+`/ui/*` 是一套并行的界面预览：同一份业务代码（store、hook、API、i18n 都不复刻），只换外观，按 Apple Human Interface Guidelines 做，控制层全面使用 Liquid Glass。预览只为看效果，不影响现有 `/app/*`。
+
+- 入口：`/ui/chat`（未登录会跳到 `/ui/login`）
+- 已覆盖：登录 / 注册、会话列表、联系人（好友 / 群 / 申请）、聊天窗口、设置（外观 / 通知 / 账户 / 设备 / 应用 / 关于）、个人资料、AI 助手
+- 未覆盖的页面（文件、会议、机器人、小程序…）`/ui/xxx` 会给出「去旧版界面看这一页」的入口，跳到 `/app/xxx`
+
+## 液态玻璃放在哪
+
+Apple 的规则是：Liquid Glass 是**功能层**，只给控制和导航用（标签栏、侧栏、工具栏、按钮、菜单、弹层）；**内容层**永远是实色或标准材质，玻璃不叠玻璃。
+
+| 位置 | 做法 |
+| --- | --- |
+| 壁纸 | `.hig-wallpaper`：几团柔和的渐变色，明暗各一套，整窗铺底 |
+| 桌面导航轨 / 列表栏 | `LiquidGlass`（regular）：磨砂 + 高光边 + 内阴影，Chromium 下再加 `feDisplacementMap` 位移透镜 |
+| 手机标签栏 | `LiquidGlass` 浮在内容之上，选中块用 Motion `layoutId` 滑动 |
+| 聊天输入栏、搜索、工具按钮组 | 浮在内容上的 `LiquidGlass` 胶囊 |
+| 菜单、Sheet、Alert、Toast | 弹层都是玻璃（它们本来就浮在内容之上） |
+| 内容窗格、设置分组、气泡 | 实色（`--bg` / `--bg-grouped-secondary` / `--fill-*`），不用玻璃 |
+
+两个变体：`regular` 给文字多的玻璃（侧栏、菜单、弹层），`clear` 只用在媒体之上（带 `dim` 时叠一层 35% 压暗）。着色（`tinted`）只留给需要强调的按钮。
+
+## 目录
+
+```
+src/features/hig/
+├── design/          设计系统（纯展示，不含业务）
+│   ├── hig.css      令牌 + 全部组件类（作用域 .hig）
+│   ├── LiquidGlass.tsx  玻璃容器 + 位移透镜
+│   ├── Button / IconButton / Text / TextField / SearchField / Toggle
+│   ├── SegmentedControl / Section / Row / Avatar / Badge / Dot
+│   ├── Menu / Sheet / Alert / Toaster / Toolbar / ScrollEdge / TabBar
+│   └── index.ts     统一出口
+├── framework/       壳：UiRoot、UiShell、路由常量、启动副作用、toast 封装
+├── chat/            ChatPage（桌面：列表栏 + 窗口；手机：二选一）
+├── chat-list/       会话列表栏、联系人页、加好友 / 建群 / 加群弹窗
+├── chat-window/     聊天窗口、气泡、输入栏、图片 / 视频 / 文件消息
+├── auth/ settings/ profile/ ai/
+```
+
+路由文件在 `src/app/routes/ui*.tsx`，只负责把 URL 映射到页面组件。
+
+## 令牌
+
+全部定义在 `hig.css` 的 `.hig` 根上，暗色在 `[data-theme='dark']`：
+
+- 颜色：系统色 `--sys-red … --sys-gray6`、标签 `--label*`、分隔线 `--separator*`、填充 `--fill*`、背景 `--bg*`、标准材质 `--material-*`
+- 强调色：`--tint`，默认 `var(--sys-blue)`；想换回品牌蓝只改这一行
+- 玻璃：`--glass-bg / blur / saturate / brightness / rim / edge / shadow`，clear 变体另有 `--glass-clear-*`
+- 圆角（同心）：胶囊 `--r-capsule`、控件 14、输入框 12、分组 26、弹层 18、Sheet 28、窗口 22、气泡 18
+- 字体：系统字体栈 `--font`（SF → PingFang SC → …），不加载网络字体；字号走 macOS 文本样式（26 / 22 / 17 / 15 / 13 / 12 / 11 / 10），手机断点自动换成 iOS 的特大标题一档
+- 动效：`--ease-sheet`、`--dur-*`；`prefers-reduced-motion`、设置里的「动画效果」关闭、`prefers-reduced-transparency`（或 `[data-reduce-transparency='true']`）都会生效——降低透明度时玻璃退成实色
+
+## 位移透镜是什么
+
+真机的 Liquid Glass 会让玻璃边缘后面的内容发生折射。网页里只有 Chromium 支持 `backdrop-filter: url(#filter)`，所以做成可选：
+
+- `<LiquidGlass lens>`：按元素尺寸和圆角生成一张位移图（画布绘制圆角矩形的距离场，取梯度），再通过 `feDisplacementMap` 作用在背景上；尺寸变化用 ResizeObserver 跟随
+- 只给小尺寸控件用（导航轨、标签栏、输入栏、工具按钮组）；大面板不开，免得模糊发糊
+- 不支持或开启「降低透明度」时自动只剩磨砂
+
+## 无障碍
+
+- 玻璃上的文字始终用 `--label` / `--label-secondary`，保证对比度；不用纯白字压在浅色玻璃上
+- 焦点：`:focus-visible` 有一圈 tint 色焦点环；菜单、Sheet 支持方向键 / Escape，焦点进弹层后能回到触发器
+- 所有图标按钮都带 `aria-label`；徽标带读屏文字
+- 动效可以整体关掉（见上面的令牌）
+
+## 本地预览
+
+```bash
+bun run build
+# 假后端（测试夹具）+ 预览服务
+FAKE_BACKEND_PORT=39873 bun run tests/fixtures/fake-backend.ts &
+PORT=3170 SESSION_COOKIE_SECURE=false \
+BFF_UPSTREAM_HTTP=http://127.0.0.1:39873 BFF_UPSTREAM_WS=ws://127.0.0.1:39873 \
+bun run start
+# 打开 http://localhost:3170/ui ，账号 alice / correct-horse
+```
+
+## 测试
+
+设计组件和壳有 vitest 单测（`src/features/hig/**/__tests__`）。happy-dom 下动画不推进、`getBoundingClientRect` 全是 0，断言只看 DOM 结构和 `data-*` 状态。跑的时候限并发：`NODE_ENV=test bunx vitest run src/features/hig --maxWorkers=4`。
+
+## 已知待办
+
+- 字体在非 Apple 平台上退到系统无衬线，字形与 SF 有差别
+- 位移透镜只有 Chromium 有，Firefox / Safari 只剩磨砂
+- 页面覆盖范围见文首；主题编辑器、隐私 / 黑名单设置没有移植
