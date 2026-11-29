@@ -1,34 +1,19 @@
 'use client'
 
-import { useEffect, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useState, type PointerEvent } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { motion, useMotionValue, useReducedMotion, useSpring, type MotionProps } from 'motion/react'
-import AppLink, { type AppLinkProps } from '@/components/common/AppLink'
+import { useMotionValue, useReducedMotion, useSpring } from 'motion/react'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { ROUTES } from '@/lib/routes'
 import { useI18n } from '@/i18n/I18nProvider'
-
-// AppLink 是普通函数组件；React 19 里 ref 就是普通 prop，会随 {...rest} 原样传到 <Link>，
-// 所以 Motion 能拿到真实 DOM 来写 transform，不需要改 AppLink。
-const MotionAppLink = motion.create(AppLink)
-
-// CSS 过渡只留给颜色 / 阴影 / hover 上浮；transform 归 Motion 管（弹簧每帧写内联 transform，
-// 再叠一层 CSS transition 会拖影）。Tailwind 的 `transition` 默认包含 transform，所以这里显式列。
-const LINK_TRANSITION =
-  'transition-[color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,translate] duration-150 ease-out'
+import { LINK_TRANSITION, MotionAppLink, type MotionLinkProps } from './MotionAppLink'
 
 /**
  * hero 两个 CTA 的指针微交互（磁吸 + 按下回弹）交给 Motion：
  * 这是组件自身的手势反馈，跟着组件生命周期走，用 useMotionValue + useSpring 直接驱动，
  * 不需要像以前那样由 GSAP 在全局按 data-magnetic 选 DOM。
  */
-// Motion 自带一套与 DOM 同名但形参不同的事件（onAnimationStart、onDragStart…），直接和 <a> 的 props 交叉会类型冲突。
-// 这里只透传链接本身的属性，凡是你 MotionProps 里有的 key（style、children 除外）一律不透传。
-type MagneticLinkProps = Omit<AppLinkProps, keyof MotionProps | 'children'> & {
-  children: ReactNode
-}
-
-function MagneticLink({ children, ...props }: MagneticLinkProps) {
+function MagneticLink({ children, ...props }: MotionLinkProps) {
   const reduceMotion = useReducedMotion()
   const x = useMotionValue(0)
   const y = useMotionValue(0)
