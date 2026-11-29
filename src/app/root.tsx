@@ -228,11 +228,28 @@ export default function App() {
  */
 const NotFoundView = lazy(() => import('@/components/common/NotFoundView'))
 
+/**
+ * NotFoundView 懒加载期间的占位。SSR / 无 JS 时它就是 404 页的全部内容，所以不能是空白：
+ * 至少有一句看得懂的话和一个能点的回首页链接。样式只用 Tailwind 原子类，不引入任何 chunk。
+ * 服务端和客户端首帧渲染的是同一个占位（lazy 那时都还没 resolve），水合不会不一致。
+ */
+function NotFoundFallback() {
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-gradient-to-br from-sky-50 via-white to-blue-50 px-6 text-center dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
+      <p className="text-6xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">404</p>
+      <p className="text-sm text-slate-500 dark:text-slate-400">页面不存在 / Page not found</p>
+      <a href="/" className="text-sm font-medium text-[#4285f4] underline-offset-4 hover:underline">
+        返回首页 / Back to home
+      </a>
+    </main>
+  )
+}
+
 export function ErrorBoundary() {
   const error = useRouteError()
   if (!(isRouteErrorResponse(error) && error.status === 404)) console.error(error)
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<NotFoundFallback />}>
       <NotFoundView />
     </Suspense>
   )
