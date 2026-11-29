@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { Languages, Monitor, Moon, Sun } from 'lucide-react'
-import { motion, useReducedMotion } from 'motion/react'
+import { m, useReducedMotion } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -18,14 +18,14 @@ import { cn } from '@/lib/utils'
 
 type ThemeOption = 'light' | 'dark' | 'auto'
 
-/** 主题三态切换里那块蓝色高亮的 layoutId：Motion 靠它在两个按钮之间做「滑块」动画 */
-const THEME_THUMB_LAYOUT_ID = 'landing-theme-thumb'
-
 /**
- * 主题切换按钮。高亮块只画在「当前选中」的那个按钮里：切换选中项时旧块卸载、新块挂载，
- * Motion 按 layoutId 把两者当成同一个元素，从旧位置滑到新位置——这是 React 组件层的
- * 布局动画，交给 Motion 做；GSAP 在落地页只管和滚动有关的编排。
+ * 主题按钮的槽位间距：按钮 32px + 间距 4px。高亮块只有一个，按「第几个选中」用 spring 平移过去。
+ *
+ * 不用 layoutId：那是 Motion 的布局投影，会把 projection 那一大块代码拉进首屏包；
+ * 三个并排的固定槽位，一个 x 位移就够了。组件层的过渡交给 Motion，GSAP 在落地页只管和滚动有关的编排。
  */
+const THEME_SLOT_PITCH = 36
+
 function ThemeButton({
   active,
   label,
@@ -37,8 +37,6 @@ function ThemeButton({
   onClick: () => void
   children: ReactNode
 }) {
-  const reduceMotion = useReducedMotion()
-
   return (
     <Button
       type="button"
@@ -54,14 +52,6 @@ function ThemeButton({
       aria-pressed={active}
       onClick={onClick}
     >
-      {active ? (
-        <motion.span
-          layoutId={THEME_THUMB_LAYOUT_ID}
-          className="absolute inset-0 rounded-md bg-primary"
-          transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 }}
-          aria-hidden="true"
-        />
-      ) : null}
       <span className="relative">{children}</span>
     </Button>
   )
@@ -72,6 +62,7 @@ export default function LandingControls() {
   const language = useSettingsStore((s) => s.language)
   const theme = useSettingsStore((s) => s.theme)
   const setSetting = useSettingsStore((s) => s.setSetting)
+  const reduceMotion = useReducedMotion()
 
   const themeOptions: ReadonlyArray<{ value: ThemeOption; label: string; Icon: typeof Sun }> = [
     { value: 'light', label: t('landing.controls.themeLight'), Icon: Sun },
@@ -96,7 +87,16 @@ export default function LandingControls() {
         </Select>
       </div>
 
-      <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white/75 p-1 backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/65">
+      <div className="relative flex items-center gap-1 rounded-xl border border-slate-200 bg-white/75 p-1 backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/65">
+        {/* 高亮块压在按钮下面：按钮自己是透明底，图标颜色随选中态切换 */}
+        <m.span
+          className="pointer-events-none absolute left-1 top-1 h-8 w-8 rounded-md bg-primary"
+          // initial={false}：首帧直接落在当前主题的槽位，不要每次打开页面都从「浅色」滑过去
+          initial={false}
+          animate={{ x: Math.max(themeOptions.findIndex((option) => option.value === theme), 0) * THEME_SLOT_PITCH }}
+          transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 }}
+          aria-hidden="true"
+        />
         {themeOptions.map(({ value, label, Icon }) => (
           <ThemeButton
             key={value}

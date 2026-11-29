@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { motion, useReducedMotion, type MotionProps } from 'motion/react'
+import { m, useReducedMotion, type MotionProps } from 'motion/react'
 import AppLink, { type AppLinkProps } from '@/components/common/AppLink'
 
 /**
@@ -16,7 +16,7 @@ export type MotionLinkProps = Omit<AppLinkProps, keyof MotionProps | 'children' 
 
 // AppLink 是普通函数组件；React 19 里 ref 就是普通 prop，会随 {...rest} 原样传到 <Link>，
 // 所以 Motion 能拿到真实 DOM 来写 transform，不需要改 AppLink。
-export const MotionAppLink = motion.create(AppLink)
+export const MotionAppLink = m.create(AppLink)
 
 /** CSS 过渡只留给颜色 / 阴影 / hover 上浮；transform 归 Motion 管（见 docs/ANIMATION.md） */
 export const LINK_TRANSITION =

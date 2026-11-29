@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
-import { motion, useReducedMotion } from 'motion/react'
+import { m, useReducedMotion } from 'motion/react'
 import { buttonVariants } from '@/components/ui/button'
 import { ROUTES } from '@/lib/routes'
 import { useAuthStore } from '@/features/auth/store/authStore'
@@ -83,7 +83,7 @@ function PanelBackdrop({ drive, isDark, enableMotion }: { drive: { progress: num
 
   return (
     // 第一帧画出来之前不露面：p5 加载、建画布期间面板就是干净的渐变，不会闪一下空白画布
-    <motion.div
+    <m.div
       className="absolute inset-0"
       initial={false}
       animate={{ opacity: canvasReady ? 1 : 0 }}
@@ -95,7 +95,7 @@ function PanelBackdrop({ drive, isDark, enableMotion }: { drive: { progress: num
         enableMotion={enableMotion}
         onReady={() => setCanvasReady(true)}
       />
-    </motion.div>
+    </m.div>
   )
 }
 
