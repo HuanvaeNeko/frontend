@@ -25,14 +25,9 @@ export default function LandingGsapOrchestrator() {
           ScrollTrigger.defaults({ scroller })
         }
 
-        const heroTl = gsap.timeline({ defaults: { ease: 'power3.out' } })
-        heroTl
-          .from('[data-gsap="hero-badge"]', { y: 24, autoAlpha: 0, duration: 0.7 })
-          .from('[data-gsap="hero-title"]', { y: 42, autoAlpha: 0, duration: 0.9 }, '-=0.42')
-          .from('[data-gsap="hero-description"]', { y: 28, autoAlpha: 0, duration: 0.8 }, '-=0.55')
-          .from('[data-gsap="hero-actions"] > *', { y: 24, autoAlpha: 0, duration: 0.6, stagger: 0.1, clearProps: 'opacity,visibility,transform' }, '-=0.45')
-          .from('[data-gsap="hero-orb"]', { scale: 0.72, autoAlpha: 0, duration: 1 }, '-=0.75')
-
+        // hero 的入场动画已经搬到 globals.css 的 @keyframes（首帧就开始、不等 JS）。
+        // 这里只保留依赖滚动的效果；不要再对 [data-gsap="hero-*"] 做 from(autoAlpha: 0)，
+        // 那会把 SSR 已经画出来的内容先拉回不可见再淡入（生产实测的「可见 → 消失 → 淡入」闪烁）。
         gsap.utils.toArray<HTMLElement>('[data-reveal]').forEach((el, index) => {
           gsap.fromTo(
             el,
@@ -96,9 +91,7 @@ export default function LandingGsapOrchestrator() {
         })
 
         gsap.utils.toArray<HTMLElement>('[data-magnetic]').forEach((button) => {
-          const isHidden = () => button.style.visibility === 'hidden' || button.style.opacity === '0'
           const onMove = (event: MouseEvent) => {
-            if (isHidden()) return
             const rect = button.getBoundingClientRect()
             const x = (event.clientX - rect.left - rect.width / 2) * 0.16
             const y = (event.clientY - rect.top - rect.height / 2) * 0.16
@@ -116,15 +109,6 @@ export default function LandingGsapOrchestrator() {
         })
 
         ScrollTrigger.refresh()
-
-        // Dev/HMR race fallback: ensure CTA buttons never stay hidden
-        window.setTimeout(() => {
-          document.querySelectorAll<HTMLElement>('[data-gsap="hero-actions"] > *').forEach((el) => {
-            if (el.style.visibility === 'hidden' || el.style.opacity === '0') {
-              gsap.set(el, { autoAlpha: 1, y: 0, clearProps: 'opacity,visibility,transform' })
-            }
-          })
-        }, 1400)
       })
 
       cleanups.push(() => {
