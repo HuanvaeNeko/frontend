@@ -2,9 +2,26 @@
 
 import { useI18n } from '@/i18n/I18nProvider'
 import { MessageSquare, Bot, Video, Shield, Laptop, Globe } from 'lucide-react'
+import { SVG_GEOMETRY_SELECTOR, useDrawOnReveal } from './draw'
+
+/**
+ * 和 LandingGsapOrchestrator 里 [data-reveal] 的 `start: 'top 82%'` 对齐：rootMargin 底边收 18%，
+ * 卡片顶边碰到滚动容器 82% 高度那一行才算「进入视口」。不对齐的话描边会在卡片还没开始淡入时就先画完了。
+ */
+const REVEAL_ROOT_MARGIN = '0px 0px -18% 0px'
 
 export default function FeaturesSection() {
   const { t } = useI18n()
+
+  // 图标描边是卡片刻意留到 JS 加载后才做的增强：SSR 出来就是完整图标，reduce-motion / 关掉动效时保持原样。
+  // 卡片由 GSAP 在 0.8s 内淡入，描边晚 260ms 起笔、每笔错开 70ms，和卡片入场读成同一段节奏。
+  const { ref: featuresRef } = useDrawOnReveal<HTMLDivElement>({
+    selector: SVG_GEOMETRY_SELECTOR,
+    rootMargin: REVEAL_ROOT_MARGIN,
+    delay: 260,
+    stagger: 70,
+    duration: 900,
+  })
 
   const features = [
     {
@@ -53,7 +70,7 @@ export default function FeaturesSection() {
         </h2>
       </div>
 
-      <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+      <div ref={featuresRef} className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
         {features.map((feature) => (
           <div
             key={feature.key}
