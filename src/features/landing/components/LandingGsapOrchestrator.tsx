@@ -2,13 +2,21 @@
 
 import { useEffect } from 'react'
 
+/**
+ * 落地页的滚动编排，全部交给 GSAP + ScrollTrigger（scrub、按滚动位置触发的 reveal）。
+ * 落地页上三个动画库的分工见 docs/ANIMATION.md：
+ * - 首帧入场：globals.css 里的 @keyframes（不等 JS）；
+ * - React 组件层的布局 / 手势动画：Motion（LandingControls、HeroActions）；
+ * - SVG 线稿绘制：anime.js（FeaturesSection 的图标）；
+ * - 与滚动进度挂钩的图形：这里只产出进度（见 useScrollDrive），画什么由消费方决定。
+ */
 export default function LandingGsapOrchestrator() {
   useEffect(() => {
     if (typeof window === 'undefined') return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     let active = true
-    const cleanups: Array<() => void> = []
+    let cleanup: (() => void) | null = null
 
     void (async () => {
       const gsapModule = await import('gsap')
@@ -20,6 +28,7 @@ export default function LandingGsapOrchestrator() {
       gsap.registerPlugin(ScrollTrigger)
 
       const ctx = gsap.context(() => {
+        // 落地页滚动发生在 <main id="top"> 里，不是 window，ScrollTrigger 要显式指定 scroller
         const scroller = document.querySelector('#top') as HTMLElement | null
         if (scroller) {
           ScrollTrigger.defaults({ scroller })
@@ -62,65 +71,19 @@ export default function LandingGsapOrchestrator() {
           })
         })
 
-        gsap.utils.toArray<HTMLElement>('[data-gsap="grid-card"]').forEach((card) => {
-          const glow = card.querySelector('[data-gsap="grid-card-glow"]') as HTMLElement | null
-          const onMove = (event: MouseEvent) => {
-            const rect = card.getBoundingClientRect()
-            const x = ((event.clientX - rect.left) / rect.width - 0.5) * 14
-            const y = ((event.clientY - rect.top) / rect.height - 0.5) * 12
-            gsap.to(card, { rotateY: x, rotateX: -y, transformPerspective: 900, duration: 0.35, ease: 'power2.out' })
-            if (glow) {
-              gsap.to(glow, {
-                x: event.clientX - rect.left - rect.width / 2,
-                y: event.clientY - rect.top - rect.height / 2,
-                duration: 0.3,
-                ease: 'power2.out',
-              })
-            }
-          }
-          const onLeave = () => {
-            gsap.to(card, { rotateY: 0, rotateX: 0, duration: 0.45, ease: 'power3.out' })
-            if (glow) gsap.to(glow, { x: 0, y: 0, duration: 0.45, ease: 'power3.out' })
-          }
-          card.addEventListener('mousemove', onMove)
-          card.addEventListener('mouseleave', onLeave)
-          cleanups.push(() => {
-            card.removeEventListener('mousemove', onMove)
-            card.removeEventListener('mouseleave', onLeave)
-          })
-        })
-
-        gsap.utils.toArray<HTMLElement>('[data-magnetic]').forEach((button) => {
-          const onMove = (event: MouseEvent) => {
-            const rect = button.getBoundingClientRect()
-            const x = (event.clientX - rect.left - rect.width / 2) * 0.16
-            const y = (event.clientY - rect.top - rect.height / 2) * 0.16
-            gsap.to(button, { x, y, duration: 0.25, ease: 'power2.out', overwrite: false })
-          }
-          const onLeave = () => {
-            gsap.to(button, { x: 0, y: 0, duration: 0.35, ease: 'power3.out', overwrite: false })
-          }
-          button.addEventListener('mousemove', onMove)
-          button.addEventListener('mouseleave', onLeave)
-          cleanups.push(() => {
-            button.removeEventListener('mousemove', onMove)
-            button.removeEventListener('mouseleave', onLeave)
-          })
-        })
-
         ScrollTrigger.refresh()
       })
 
-      cleanups.push(() => {
+      cleanup = () => {
         ctx.revert()
-        ScrollTrigger.defaults({}) 
-        ScrollTrigger.getAll().forEach((t) => t.kill())
-      })
+        ScrollTrigger.defaults({})
+        ScrollTrigger.getAll().forEach((trigger) => trigger.kill())
+      }
     })()
 
     return () => {
       active = false
-      cleanups.forEach((fn) => fn())
+      cleanup?.()
       document.querySelectorAll<HTMLElement>('[data-reveal]').forEach((el) => {
         el.style.removeProperty('opacity')
         el.style.removeProperty('visibility')
