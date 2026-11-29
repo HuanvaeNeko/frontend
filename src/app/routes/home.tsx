@@ -17,11 +17,16 @@ export const meta: MetaFunction = ({ matches }) =>
     { property: 'og:type', content: 'website' },
     { property: 'og:locale', content: 'zh_CN' },
     { property: 'og:site_name', content: 'Huanvae Chat' },
-    { property: 'og:image', content: `${APP_URL}/logo.svg` },
+    // 分享图必须是位图：微信 / X / Discord / Telegram 都不渲染 SVG（public/og.png 由 scripts/og-image 生成）
+    { property: 'og:image', content: `${APP_URL}/og.png` },
+    { property: 'og:image:type', content: 'image/png' },
+    { property: 'og:image:width', content: '1200' },
+    { property: 'og:image:height', content: '630' },
+    { property: 'og:image:alt', content: 'Huanvae Chat — AI 聊天、群聊协作与视频会议' },
     { name: 'twitter:card', content: 'summary_large_image' },
     { name: 'twitter:title', content: TITLE },
     { name: 'twitter:description', content: DESCRIPTION },
-    { name: 'twitter:image', content: `${APP_URL}/logo.svg` },
+    { name: 'twitter:image', content: `${APP_URL}/og.png` },
   ])
 
 const websiteJsonLd = {
@@ -31,11 +36,6 @@ const websiteJsonLd = {
   url: APP_URL,
   description: DESCRIPTION,
   inLanguage: 'zh-CN',
-  potentialAction: {
-    '@type': 'SearchAction',
-    target: `${APP_URL}/?q={search_term_string}`,
-    'query-input': 'required name=search_term_string',
-  },
 }
 
 const softwareJsonLd = {
