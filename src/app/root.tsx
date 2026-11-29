@@ -32,10 +32,10 @@ export const links: LinksFunction = () => [
   { rel: 'stylesheet', href: globalsHref },
   { rel: 'manifest', href: '/manifest.json' },
   { rel: 'icon', href: '/logo.svg' },
-  { rel: 'apple-touch-icon', href: '/logo.svg' },
+  // iOS 不认 SVG 主屏图标（且会把透明像素合成成黑色），所以用 180x180 的满铺 PNG
+  { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', sizes: '180x180' },
   { rel: 'canonical', href: `${APP_URL}/` },
-  { rel: 'alternate', hrefLang: 'zh-CN', href: `${APP_URL}/` },
-  { rel: 'alternate', hrefLang: 'x-default', href: `${APP_URL}/` },
+  // 站点只有一种语言：此前 zh-CN / x-default 两条 alternate 都指向同一 URL，没有意义，已移除
 ]
 
 export const meta: MetaFunction = () => [
@@ -67,14 +67,16 @@ export const meta: MetaFunction = () => [
   { property: 'og:description', content: APP_DESCRIPTION },
   { property: 'og:url', content: APP_URL },
   { property: 'og:locale', content: 'zh_CN' },
-  { property: 'og:image', content: `${APP_URL}/logo.svg` },
-  { property: 'og:image:width', content: '512' },
-  { property: 'og:image:height', content: '512' },
-  { property: 'og:image:alt', content: APP_NAME },
+  // 默认分享图用 1200x630 位图（SVG 在微信 / X / Discord / Telegram 里不会渲染）；首页路由会覆盖为同一张图
+  { property: 'og:image', content: `${APP_URL}/og.png` },
+  { property: 'og:image:type', content: 'image/png' },
+  { property: 'og:image:width', content: '1200' },
+  { property: 'og:image:height', content: '630' },
+  { property: 'og:image:alt', content: 'Huanvae Chat — AI 聊天、群聊协作与视频会议' },
   { name: 'twitter:card', content: 'summary_large_image' },
   { name: 'twitter:title', content: APP_DEFAULT_TITLE },
   { name: 'twitter:description', content: APP_DESCRIPTION },
-  { name: 'twitter:image', content: `${APP_URL}/logo.svg` },
+  { name: 'twitter:image', content: `${APP_URL}/og.png` },
 ]
 
 /**
