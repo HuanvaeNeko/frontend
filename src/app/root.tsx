@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import Cookies from 'js-cookie'
 import {
   Links,
@@ -10,15 +10,11 @@ import {
   useRouteError,
 } from 'react-router'
 import type { LinksFunction, MetaFunction } from 'react-router'
-import NotFoundView from '@/components/common/NotFoundView'
 import ServiceWorkerUpdater from '@/components/common/ServiceWorkerUpdater'
-import SoundProvider from '@/components/providers/SoundProvider'
 import GlobalThreeBackdrop from '@/components/three/GlobalThreeBackdrop'
-import { Toaster } from '@/components/ui/toaster'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { useSettingsStore } from '@/features/settings/store/settingsStore'
 import { ThemeProvider } from '@/features/theme/ThemeProvider'
-import { setNotificationSound, setSoundEnabled, setSoundVolume } from '@/hooks/useSound'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import globalsHref from '@/styles/globals.css?url'
 import { themeInitScript } from './themeInitScript'
@@ -81,16 +77,17 @@ export const meta: MetaFunction = () => [
  * 同步设置到 DOM（原 providers.tsx 的 SettingsSync，逻辑逐行保持不变）。
  *
  * 导出仅为了给 `__tests__/settingsSync.test.tsx` 提供一个可以单独 render 的入口——
- * `Layout` 里还挂着 `I18nProvider` / `SoundProvider` / `ScrollRestoration` /
- * `Scripts` 等一整套要么需要真实 Router 数据上下文、要么与本测试无关的外壳，
- * 单独导出这一个组件不改变它自己的任何行为。
+ * `Layout` 里还挂着 `I18nProvider` / `ScrollRestoration` / `Scripts` 等一整套要么需要
+ * 真实 Router 数据上下文、要么与本测试无关的外壳，单独导出这一个组件不改变它
+ * 自己的任何行为。
+ *
+ * 音效那三条 settingsStore → SoundManager 的同步线不在这里：它们跟着
+ * `SoundProvider` 搬到了 auth-layout / protected-layout（首页不出声，也不该为
+ * 了同步音效把 `@/hooks/useSound` 拉进首页的 modulepreload）。
  */
 export function SettingsSync() {
   const theme = useSettingsStore((s) => s.theme)
   const language = useSettingsStore((s) => s.language)
-  const soundEnabled = useSettingsStore((s) => s.soundEnabled)
-  const soundVolume = useSettingsStore((s) => s.soundVolume)
-  const notificationSound = useSettingsStore((s) => s.notificationSound)
   const animationsEnabled = useSettingsStore((s) => s.animationsEnabled)
 
   useEffect(() => {
@@ -121,18 +118,6 @@ export function SettingsSync() {
     mediaQuery.addEventListener('change', handler)
     return () => mediaQuery.removeEventListener('change', handler)
   }, [theme])
-
-  useEffect(() => {
-    setSoundEnabled(soundEnabled)
-  }, [soundEnabled])
-
-  useEffect(() => {
-    setSoundVolume(soundVolume)
-  }, [soundVolume])
-
-  useEffect(() => {
-    setNotificationSound(notificationSound)
-  }, [notificationSound])
 
   useEffect(() => {
     const root = document.documentElement
@@ -169,15 +154,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="h-full">
+        {/* 音效（SoundProvider）与 toast 容器（Toaster）不在这里：它们跟着需要它们的
+            路由挂在 auth-layout / protected-layout（见 components/providers/FeedbackProvider），
+            否则 sonner 和音效库会进首页的 modulepreload。 */}
         <I18nProvider>
-          <SoundProvider>
-            <GlobalThreeBackdrop />
-            <SettingsSync />
-            <ThemeProvider />
-            <div className="relative z-10 h-full">{children}</div>
-            <Toaster />
-            <ServiceWorkerUpdater />
-          </SoundProvider>
+          <GlobalThreeBackdrop />
+          <SettingsSync />
+          <ThemeProvider />
+          <div className="relative z-10 h-full">{children}</div>
+          <ServiceWorkerUpdater />
         </I18nProvider>
         <ScrollRestoration />
         <Scripts />
@@ -202,11 +187,19 @@ export default function App() {
   return <Outlet />
 }
 
+/**
+ * 404 / 出错页只在出错时才渲染，但它静态 import 了 motion/react（138 KB）和 lucide
+ * 图标；以前经由 root 的静态 import 进了每一个页面的 modulepreload（首页为它多下
+ * ~150 KB）。改为真正出错时再加载：SSR 出错时先渲染空占位，客户端水合后再补上。
+ */
+const NotFoundView = lazy(() => import('@/components/common/NotFoundView'))
+
 export function ErrorBoundary() {
   const error = useRouteError()
-  if (isRouteErrorResponse(error) && error.status === 404) {
-    return <NotFoundView />
-  }
-  console.error(error)
-  return <NotFoundView />
+  if (!(isRouteErrorResponse(error) && error.status === 404)) console.error(error)
+  return (
+    <Suspense fallback={null}>
+      <NotFoundView />
+    </Suspense>
+  )
 }
