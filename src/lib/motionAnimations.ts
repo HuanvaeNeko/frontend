@@ -2,7 +2,8 @@ import type { Variants, Transition, Easing } from 'motion/react'
 
 /**
  * Motion 动画配置
- * 替代 GSAP，提供更好的 React 集成
+ * React 组件层（进出场、布局、手势）统一走 Motion；滚动编排归 GSAP、SVG 线稿归 anime.js，
+ * 三者的分工见 docs/ANIMATION.md
  */
 
 // 缓动函数 - 使用类型断言确保正确的类型
