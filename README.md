@@ -67,7 +67,8 @@ bun run start
 | 状态管理 | Zustand（auth/chat/friends/groups/ws） |
 | UI 组件 | shadcn/ui + Radix UI |
 | 样式 | Tailwind CSS v4 |
-| 动画 | Motion（原 Framer Motion） |
+| 动画 | Motion（原 Framer Motion）、GSAP、anime.js（落地页分工见 [docs/ANIMATION.md](./docs/ANIMATION.md)） |
+| 图形 | three.js（全站背景）、p5.js（落地页生成画布） |
 | 图标 | Lucide React |
 | 实时通信 | WebSocket + WebRTC |
 | Lint / 单测 | Biome + Vitest |
