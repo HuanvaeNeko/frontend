@@ -83,6 +83,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "p5@2.4.0": "patches/p5@2.4.0.patch",
+  },
   "overrides": {
     "ajv": "^8.18.0",
     "minimatch": "^10.2.1",
