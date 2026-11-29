@@ -145,9 +145,10 @@ describe('useDrawOnReveal', () => {
     expect(anime.factory).not.toHaveBeenCalled()
 
     idle.runPending()
+    // import() 的 mock 工厂要等模块 runner 转一圈才执行；机器负载高时固定的几拍 macrotask 不够，轮询到它发生为止
+    await vi.waitFor(() => expect(anime.factory).toHaveBeenCalledTimes(1))
     await flush()
 
-    expect(anime.factory).toHaveBeenCalledTimes(1)
     expect(anime.createDrawable).not.toHaveBeenCalled()
     expect(container.querySelector('path')).not.toHaveAttribute('pathLength')
   })
@@ -162,7 +163,10 @@ describe('useDrawOnReveal', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(200)
     })
-    expect(anime.factory).toHaveBeenCalledTimes(1)
+    // 同上：定时器到点只代表 import() 被发起，工厂真正执行还要再轮询一下
+    await act(async () => {
+      await vi.waitFor(() => expect(anime.factory).toHaveBeenCalledTimes(1))
+    })
   })
 
   it('进入视口：只为支持的几何元素创建 drawable，先隐藏再在同一个 tick 里开始画', async () => {

@@ -6,6 +6,11 @@ import { useAuthStore } from '@/features/auth/store/authStore'
 import { useSettingsStore } from '@/features/settings/store/settingsStore'
 import DownloadCenter from '../DownloadCenter'
 
+// 面板背后的 p5 画布和 GSAP 滚动进度各有自己的测试；这里只验证链接，统统替换成空实现
+vi.mock('../constellation/ConstellationCanvas', () => ({ default: () => null }))
+vi.mock('gsap', () => ({ default: { to: vi.fn(() => ({ kill: vi.fn(), scrollTrigger: { kill: vi.fn() } })), registerPlugin: vi.fn() } }))
+vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }))
+
 /**
  * 下载区两个按钮和 hero CTA 同一口径：真正的 <a>，默认指向下载页 / 登录页，
  * 已登录且 auth store 已 rehydrate 时「立即体验」换成 /app/chat。
