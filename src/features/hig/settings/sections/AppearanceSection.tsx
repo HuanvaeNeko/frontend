@@ -1,4 +1,4 @@
-import { Languages, Sparkles, SunMoon, Wand2 } from 'lucide-react'
+import { Languages, Sparkles, SunMoon } from 'lucide-react'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useSettingsStore } from '@/features/settings/store/settingsStore'
 import { Glyph, Row, Section, SectionFooter, SectionHeader, SegmentedControl, Toggle } from '../../design'
@@ -22,7 +22,6 @@ export default function AppearanceSection() {
   const theme = useSettingsStore((s) => s.theme)
   const language = useSettingsStore((s) => s.language)
   const animationsEnabled = useSettingsStore((s) => s.animationsEnabled)
-  const particleBackground = useSettingsStore((s) => s.particleBackground)
   const setSetting = useSettingsStore((s) => s.setSetting)
 
   return (
@@ -73,14 +72,6 @@ export default function AppearanceSection() {
           iconColor="var(--sys-pink)"
           chevron={false}
           accessory={<Toggle label={t('shell.settings.animations')} checked={animationsEnabled} onChange={(value) => setSetting('animationsEnabled', value)} />}
-        />
-        <Row
-          title={t('shell.settings.particles')}
-          subtitle={t('settings.particleDesc')}
-          icon={<Glyph icon={Wand2} size={17} />}
-          iconColor="var(--sys-cyan)"
-          chevron={false}
-          accessory={<Toggle label={t('shell.settings.particles')} checked={particleBackground} onChange={(value) => setSetting('particleBackground', value)} />}
         />
       </Section>
       <SectionFooter>{text.effectsHint}</SectionFooter>

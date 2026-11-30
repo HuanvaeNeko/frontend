@@ -1,12 +1,13 @@
 /**
- * 关于（HIG）：产品卡片（Logo / 简介 / 版本 / 构建时间 / 下载）+ 预览版说明与回到旧版的入口。
+ * 关于（HIG）：产品卡片（Logo / 简介 / 版本 / 构建时间 / 下载）。
+ * `/app/*` 已经整棵树都是 HIG，不再有「预览版 / 回到旧版」的入口。
  */
 import { Download } from 'lucide-react'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useRouter } from '@/lib/navigation'
 import { ROUTES } from '@/lib/routes'
 import { APP_VERSION, BUILD_TIME } from '@/lib/version'
-import { Glyph, Row, Section, SectionHeader } from '../../design'
+import { Glyph, Row, Section } from '../../design'
 import { SettingsColumn, useSettingsText } from '../SettingsFrame'
 
 export function formatBuildTime(iso: string): string {
@@ -31,11 +32,6 @@ export default function AboutSection() {
         <Row title={t('shell.settings.version')} chevron={false} accessory={APP_VERSION} />
         <Row title={text.buildTime} chevron={false} accessory={formatBuildTime(BUILD_TIME)} />
         <Row title={t('shell.settings.downloads')} subtitle="Windows / macOS / Linux / Android" icon={<Glyph icon={Download} size={17} />} iconColor="var(--sys-blue)" onClick={() => router.push(ROUTES.downloads)} />
-      </Section>
-      <SectionHeader>{text.previewTitle}</SectionHeader>
-      <Section>
-        <Row title={text.previewTitle} subtitle={text.previewDesc} chevron={false} />
-        <Row title={text.classicTitle} subtitle={text.classicDesc} onClick={() => router.push(ROUTES.app.settings)} />
       </Section>
     </SettingsColumn>
   )
