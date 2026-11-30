@@ -92,19 +92,19 @@ export default function LoginPage() {
     >
       <form className="hig-auth-form" aria-label={t('auth.login.title')} onSubmit={handleSubmit} noValidate>
         <AuthField label={t('auth.login.userId')} htmlFor="login-user" error={userIdError}>
-          <TextField disabled={!hydrated}
+          <TextField
             id="login-user"
             name="user_id"
             autoComplete="username"
             placeholder={t('auth.login.userIdPlaceholder')}
             value={userId}
             onChange={(e) => setUserId(e.target.value)}
-            disabled={busy}
+            disabled={busy || !hydrated}
           />
         </AuthField>
         <AuthField label={t('auth.login.password')} htmlFor="login-password" error={passwordError}>
           <div className="hig-auth-control">
-            <TextField disabled={!hydrated}
+            <TextField
               id="login-password"
               name="password"
               type={showPassword ? 'text' : 'password'}
@@ -112,7 +112,7 @@ export default function LoginPage() {
               placeholder={t('auth.login.passwordPlaceholder')}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              disabled={busy}
+              disabled={busy || !hydrated}
             />
             <IconButton label={showPassword ? t('auth.login.hidePassword') : t('auth.login.showPassword')} onClick={() => setShowPassword((v) => !v)} disabled={busy}>
               <Glyph icon={showPassword ? EyeOff : Eye} size={17} />

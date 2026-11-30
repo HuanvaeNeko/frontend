@@ -141,7 +141,7 @@ export default function RegisterPage() {
           </p>
         ) : null}
         <AuthField label={t('auth.register.userId')} htmlFor="register-user" error={visibleError('userId')}>
-          <TextField disabled={!hydrated}
+          <TextField
             id="register-user"
             name="user_id"
             autoComplete="username"
@@ -149,11 +149,11 @@ export default function RegisterPage() {
             value={values.userId}
             onChange={(e) => set('userId')(e.target.value)}
             onBlur={mark('userId')}
-            disabled={busy}
+            disabled={busy || !hydrated}
           />
         </AuthField>
         <AuthField label={t('auth.register.nickname')} htmlFor="register-nickname" error={visibleError('nickname')}>
-          <TextField disabled={!hydrated}
+          <TextField
             id="register-nickname"
             name="nickname"
             autoComplete="nickname"
@@ -161,11 +161,11 @@ export default function RegisterPage() {
             value={values.nickname}
             onChange={(e) => set('nickname')(e.target.value)}
             onBlur={mark('nickname')}
-            disabled={busy}
+            disabled={busy || !hydrated}
           />
         </AuthField>
         <AuthField label={t('auth.register.email')} htmlFor="register-email" error={visibleError('email')}>
-          <TextField disabled={!hydrated}
+          <TextField
             id="register-email"
             name="email"
             type="email"
@@ -174,7 +174,7 @@ export default function RegisterPage() {
             value={values.email}
             onChange={(e) => set('email')(e.target.value)}
             onBlur={mark('email')}
-            disabled={busy}
+            disabled={busy || !hydrated}
           />
         </AuthField>
         <AuthField
@@ -195,7 +195,7 @@ export default function RegisterPage() {
           }
         >
           <div className="hig-auth-control">
-            <TextField disabled={!hydrated}
+            <TextField
               id="register-password"
               name="password"
               type={showPassword ? 'text' : 'password'}
@@ -204,7 +204,7 @@ export default function RegisterPage() {
               value={values.password}
               onChange={(e) => set('password')(e.target.value)}
               onBlur={mark('password')}
-              disabled={busy}
+              disabled={busy || !hydrated}
             />
             <IconButton label={showPassword ? t('auth.login.hidePassword') : t('auth.login.showPassword')} onClick={() => setShowPassword((v) => !v)} disabled={busy}>
               <Glyph icon={showPassword ? EyeOff : Eye} size={17} />
@@ -225,7 +225,7 @@ export default function RegisterPage() {
           }
         >
           <div className="hig-auth-control">
-            <TextField disabled={!hydrated}
+            <TextField
               id="register-confirm"
               name="confirmPassword"
               type={showConfirm ? 'text' : 'password'}
@@ -234,7 +234,7 @@ export default function RegisterPage() {
               value={values.confirmPassword}
               onChange={(e) => set('confirmPassword')(e.target.value)}
               onBlur={mark('confirmPassword')}
-              disabled={busy}
+              disabled={busy || !hydrated}
             />
             <IconButton label={showConfirm ? t('auth.login.hidePassword') : t('auth.login.showPassword')} onClick={() => setShowConfirm((v) => !v)} disabled={busy}>
               <Glyph icon={showConfirm ? EyeOff : Eye} size={17} />
