@@ -233,6 +233,16 @@
   }
 }
 
+/* 手机上旧版全局样式（globals.css）把所有 button 撑到 44px 最小高度；HIG 控件有自己的手机尺寸
+   （上面的 --control-height / --control-height-large 分段控件 28、开关 31），这里按设计令牌还原。 */
+@media (max-width: 767px) {
+  .hig .hig-toggle,
+  .hig .hig-segmented-item,
+  .hig .hig-btn {
+    min-height: 0;
+  }
+}
+
 /* 降低透明度：玻璃退成实底，其余不变。Safari 认 prefers-reduced-transparency，其它浏览器靠设置里的开关。 */
 .hig[data-reduce-transparency='true'] {
   --glass-bg: rgba(242, 242, 247, 0.96);
@@ -656,7 +666,7 @@ textarea.hig-field {
   box-shadow:
     0 3px 8px rgba(0, 0, 0, 0.12),
     0 0 0 0.5px rgba(0, 0, 0, 0.04);
-  /* 滑块在 item 的 stacking context 里垫底，否则会盖住选中的文字 */
+  /* 滑块在 item 的层叠上下文里垫底，否则会盖住选中的文字 */
   z-index: -1;
 }
 .hig[data-theme='dark'] .hig-segmented-thumb {
@@ -1115,8 +1125,8 @@ a.hig-row:hover {
   padding: 6px;
   border-radius: var(--r-popover);
   color: var(--glass-label);
-  /* 弹层挂在 .hig 根下、与 .hig-window（z-index 1）同级，必须显式压过它；低于 overlay(60) 与 toasts(80) */
-  z-index: 55;
+  /* 弹层挂在 .hig 根下、与 .hig-window（z-index 1）同级，必须显式压过它；这里要高于遮罩(60)，低于 toasts(80) */
+  z-index: 70;
   animation: hig-menu-in var(--dur-normal) var(--ease-sheet);
 }
 @keyframes hig-menu-in {

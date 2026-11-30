@@ -72,7 +72,7 @@ function ToastEntry({ item }: { item: ToastItem }) {
     return () => window.clearTimeout(timer)
   }, [item])
   return (
-    <LiquidGlass className="hig-toast" role="status" onClick={() => dismissToast(item.id)}>
+    <LiquidGlass className="hig-toast" radius={22} role="status" onClick={() => dismissToast(item.id)}>
       <ToastIcon tone={item.tone} />
       <span>
         <span className="hig-toast-title">{item.title}</span>
