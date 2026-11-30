@@ -1,0 +1,260 @@
+/*
+ * 文件页（我的文件 / 上传）的少量排版细节，Apple 分组列表的做法，和联系人页（chatList.css）同一套。
+ * 只放设计系统（hig.css）里没有的东西；颜色 / 圆角 / 字号一律引用那里的 token。
+ */
+
+/* 根：撑满内容栏的一列；分组列表的页面底色（白色 section 卡片浮在它上面） */
+.hig-files {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-grouped);
+}
+/* 宽屏上列表不要摊满整个内容栏（iOS / iPadOS 设置页的做法） */
+.hig-files-inner {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 760px;
+  min-height: 0;
+  margin: 0 auto;
+}
+.hig-files-header {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px var(--layout-margin) 12px;
+}
+.hig-files-titlebar {
+  gap: 12px;
+}
+.hig-files-titlebar .hig-title1 {
+  padding-left: 6px;
+  flex: none;
+}
+/* 搜索框吃掉标题和刷新之间的剩余宽度，但不要太宽 */
+.hig-files-search {
+  flex: 1;
+  min-width: 0;
+  max-width: 360px;
+}
+.hig-files-segments {
+  align-self: flex-start;
+  width: min(100%, 360px);
+}
+.hig-files-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.hig-files-tab > .hig-pane-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* 加载失败：列表位置上的一张卡（标题 + 原因 + 重试） */
+.hig-files-notice {
+  flex: none;
+  padding: 0 var(--layout-margin) 12px;
+}
+.hig-files-more {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding: 2px 0 6px;
+}
+.hig-files-more .hig-btn {
+  min-width: 160px;
+}
+/* 刷新按钮转圈 / 加载更多转圈：复用设计系统的 keyframes */
+.hig-files-spin {
+  animation: hig-spin 0.8s linear infinite;
+}
+/* 空状态 / 无匹配的外层只为了挂 data-testid，不参与布局 */
+.hig-files-state {
+  display: contents;
+}
+
+/* ---------- 文件行 ---------- */
+
+/* 行被 Menu 的锚点 span 包了一层；这一层负责整行可点（预览），行里的按钮各自处理自己的点击 */
+.hig-files-row {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+.hig-files-row[data-preview='true'] {
+  cursor: pointer;
+}
+.hig-files-row[data-menu-open='true'] > .hig-row {
+  background: var(--fill-quaternary);
+}
+/* 行里的三个图标按钮不随文件名变窄，也不抢主文字的视觉重量 */
+.hig-files-row .hig-row-accessory {
+  gap: 2px;
+}
+.hig-files-row .hig-icon-btn {
+  color: var(--tint);
+}
+/* 文件名可能很长：标题、副标题都单行省略 */
+.hig-files-row .hig-row-title,
+.hig-files-row .hig-row-subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 设计系统的 .hig-row + .hig-row 分隔线选不到被锚点包起来的行，按同样规格补回来 */
+.hig-section > .hig-menu-anchor + .hig-menu-anchor > .hig-files-row > .hig-row::before {
+  content: '';
+  position: absolute;
+  left: var(--sp-4);
+  right: 0;
+  top: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+
+/* ---------- 上传 ---------- */
+
+.hig-files-upload {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+}
+/* 点击 / 拖拽投放区：一张虚线边的卡片 */
+.hig-files-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 20px 24px;
+  border-radius: var(--r-section);
+  background: var(--bg-grouped-secondary);
+  border: 1.5px dashed var(--separator);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+.hig-files-drop[data-dragging='true'] {
+  border-color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 8%, var(--bg-grouped-secondary));
+}
+.hig-files-drop-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, var(--sys-indigo), var(--sys-purple));
+  color: #fff;
+}
+.hig-files-drop .hig-btn {
+  margin-top: 8px;
+}
+/* 真正的 <input type=file>：留在 DOM 里（测试要触发 change），但看不见也点不到 */
+.hig-files-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 每个文件一条进度：文件名 + 百分比，下面一根进度条 */
+.hig-files-jobs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hig-files-job {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--r-control);
+  background: var(--bg-grouped-secondary);
+}
+.hig-files-job-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.hig-files-job-head > .hig-truncate {
+  flex: 1;
+  min-width: 0;
+}
+.hig-files-job-name {
+  color: var(--label);
+}
+.hig-files-job-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--tint);
+}
+.hig-files-job-icon[data-status='done'] {
+  color: var(--sys-green);
+}
+.hig-files-job-icon[data-status='error'] {
+  color: var(--sys-red);
+}
+.hig-files-job-track {
+  height: 4px;
+  border-radius: var(--r-capsule);
+  background: var(--fill-tertiary);
+  overflow: hidden;
+}
+.hig-files-job-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tint);
+  transition: width 160ms ease;
+}
+.hig-files-job-error {
+  color: var(--sys-red);
+}
+
+/* 预览组件（pdf.js，按需加载）还没到时的占位：和它自己的全屏黑底一致 */
+.hig-files-preview-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.9);
+  color: #fff;
+}
+
+/* 手机：标题更大，搜索框挤不下 → 换到第二行铺满；行本身可点开预览，眼睛按钮省掉给文件名让位；底部给悬浮 TabBar 留空 */
+@media (max-width: 767px) {
+  .hig-files-titlebar {
+    flex-wrap: wrap;
+  }
+  .hig-files-search {
+    order: 3;
+    flex: 1 0 100%;
+    max-width: none;
+  }
+  .hig-files-row-open {
+    display: none;
+  }
+  .hig-files .hig-pane-body {
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+}
