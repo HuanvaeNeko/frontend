@@ -20,8 +20,11 @@ const EMPTY_STATUS: Record<string, LocalMessageStatus> = {}
 
 /** 输入栏（含上下留白）在桌面端大约占的高度：列表底部要留出同样的空间，最后一条消息才不会被玻璃栏盖住 */
 const COMPOSER_INSET_DESKTOP = '70px'
-/** 手机端输入栏浮在标签栏上方（标签栏固定在底部约 72px + 安全区），列表底部再多留 84px */
-const COMPOSER_INSET_PHONE = 'calc(154px + env(safe-area-inset-bottom))'
+/**
+ * 手机端输入栏浮在底部：列表底部留出输入栏自身的 70px，再加上底部标签栏占的高度——后者由外壳写在
+ * `--hig-tabbar-inset`（有标签栏 84px，会话页里标签栏收起时为 0），最后一条消息才不会被玻璃栏盖住。
+ */
+const COMPOSER_INSET_PHONE = 'calc(var(--hig-tabbar-inset, 84px) + 70px + env(safe-area-inset-bottom))'
 
 /** 本地临时消息的 uuid 前缀：chatStore 没有每条消息的发送状态，用一张本地表按 uuid 记 */
 const TEMP_PREFIX = 'local-'

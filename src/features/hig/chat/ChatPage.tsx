@@ -24,8 +24,8 @@ export function provisionalConversation(conversationId: string): Conversation | 
 
 /**
  * `/app/chat` 与 `/app/chat/:conversationId` 共用这一页，断点规则和现网的 AppShell 一致：
- * ≥1024 三栏（导航 + 列表 + 会话）；更窄的视口列表和会话二选一——没选会话看列表，
- * 选了看会话。选中态的唯一真值仍然是 URL（`useRouteConversation`）。
+ * ≥768 三栏（导航 + 列表 + 会话；平板上列表栏窄一点），没选会话时会话栏是空态；
+ * <768 列表和会话二选一——没选会话看列表，选了看会话。选中态的唯一真值仍然是 URL（`useRouteConversation`）。
  *
  * 加载顺序：资料还在路上（loading）时不再整栏转圈，而是先挂聊天窗 + 临时会话，
  * 消息骨架立刻画出来、消息请求立刻发出；等资料到了原地换成真会话，不多一次请求。
@@ -68,6 +68,7 @@ export default function ChatPage({ conversationId }: { conversationId?: string }
     bootConversationType: provisional?.type,
     bootContent: conversationId ? undefined : renderEmptyPane(),
   }
-  if (fold === 'desktop') return <UiShell list={list} {...shellProps}>{content}</UiShell>
+  // 平板（768–1023）和桌面一样三栏并排：宽度够放下列表 + 会话，不用像手机那样来回切。
+  if (fold === 'desktop' || fold === 'tablet') return <UiShell list={list} {...shellProps}>{content}</UiShell>
   return <UiShell {...shellProps}>{conversationId ? content : list}</UiShell>
 }

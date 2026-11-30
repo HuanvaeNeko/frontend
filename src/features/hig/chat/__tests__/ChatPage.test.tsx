@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { RouterProvider, createMemoryRouter, useParams } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,7 +20,8 @@ vi.mock('@/i18n/I18nProvider', async () => {
   return { useI18n: () => ({ locale: 'zh-CN', t }) }
 })
 
-vi.mock('@/components/shell/useShellFold', () => ({ useShellFold: () => 'desktop' }))
+const foldState = vi.hoisted(() => ({ fold: 'desktop' as 'desktop' | 'tablet' | 'phone' }))
+vi.mock('@/components/shell/useShellFold', () => ({ useShellFold: () => foldState.fold }))
 
 const routeState = vi.hoisted(() => ({ status: 'loading' as string }))
 vi.mock('@/features/chat/hooks/useRouteConversation', () => ({
@@ -62,6 +63,7 @@ function renderPage(path: string) {
 
 beforeEach(() => {
   routeState.status = 'loading'
+  foldState.fold = 'desktop'
   localStorage.clear()
   useAuthStore.setState({ user: { user_id: 'u1', nickname: '测试' }, isAuthenticated: true, isRestoring: false, error: null })
   useProfileStore.setState({ profile: null, isLoading: false, error: null })
@@ -96,6 +98,24 @@ describe('ChatPage（HIG）', () => {
   })
 
   it('没选会话：桌面下列表和空态并排', () => {
+    renderPage('/app/chat')
+    expect(screen.getByTestId('list-stub').textContent).toBe('none')
+    expect(screen.queryByTestId('window-stub')).toBeNull()
+  })
+
+  it('平板（768–1023）：选了会话也是列表栏 + 会话窗并排，不再二选一', () => {
+    foldState.fold = 'tablet'
+    renderPage('/app/chat/f-bob')
+    expect(screen.getByTestId('list-stub').textContent).toBe('f-bob')
+    expect(screen.getByTestId('window-stub').textContent).toBe('provisional:friend:bob')
+  })
+
+  it('手机：选了会话只显示会话窗，列表让位；没选会话只显示列表', () => {
+    foldState.fold = 'phone'
+    renderPage('/app/chat/f-bob')
+    expect(screen.getByTestId('window-stub').textContent).toBe('provisional:friend:bob')
+    expect(screen.queryByTestId('list-stub')).toBeNull()
+    cleanup()
     renderPage('/app/chat')
     expect(screen.getByTestId('list-stub').textContent).toBe('none')
     expect(screen.queryByTestId('window-stub')).toBeNull()
