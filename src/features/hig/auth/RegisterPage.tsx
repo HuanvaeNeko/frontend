@@ -4,6 +4,7 @@ import { Check, Eye, EyeOff } from 'lucide-react'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useRouter } from '@/lib/navigation'
+import { useHydrated } from '@/lib/useHydrated'
 import { PASSWORD_LIMITS } from '@/lib/passwordRules'
 import { Button, Glyph, IconButton, TextField } from '../design'
 import { UiPaneLoading } from '../framework'
@@ -62,6 +63,8 @@ function StrengthBar({ level }: { level: 1 | 2 | 3 }) {
 
 export default function RegisterPage() {
   const { t, locale } = useI18n()
+  // SSR 出来的表单在水合完成前不接收输入：否则水合前敲进去的字会被 React 丢掉（受控值回到空）。
+  const hydrated = useHydrated()
   const text = TEXT[locale] ?? TEXT['zh-CN']
   const toast = useUiToast()
   const router = useRouter()
@@ -138,7 +141,7 @@ export default function RegisterPage() {
           </p>
         ) : null}
         <AuthField label={t('auth.register.userId')} htmlFor="register-user" error={visibleError('userId')}>
-          <TextField
+          <TextField disabled={!hydrated}
             id="register-user"
             name="user_id"
             autoComplete="username"
@@ -150,7 +153,7 @@ export default function RegisterPage() {
           />
         </AuthField>
         <AuthField label={t('auth.register.nickname')} htmlFor="register-nickname" error={visibleError('nickname')}>
-          <TextField
+          <TextField disabled={!hydrated}
             id="register-nickname"
             name="nickname"
             autoComplete="nickname"
@@ -162,7 +165,7 @@ export default function RegisterPage() {
           />
         </AuthField>
         <AuthField label={t('auth.register.email')} htmlFor="register-email" error={visibleError('email')}>
-          <TextField
+          <TextField disabled={!hydrated}
             id="register-email"
             name="email"
             type="email"
@@ -192,7 +195,7 @@ export default function RegisterPage() {
           }
         >
           <div className="hig-auth-control">
-            <TextField
+            <TextField disabled={!hydrated}
               id="register-password"
               name="password"
               type={showPassword ? 'text' : 'password'}
@@ -222,7 +225,7 @@ export default function RegisterPage() {
           }
         >
           <div className="hig-auth-control">
-            <TextField
+            <TextField disabled={!hydrated}
               id="register-confirm"
               name="confirmPassword"
               type={showConfirm ? 'text' : 'password'}

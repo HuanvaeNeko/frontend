@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useI18n } from '@/i18n/I18nProvider'
+import { useHydrated } from '@/lib/useHydrated'
 import { ROUTES } from '@/lib/routes'
 import { AuthField } from '../auth/AuthCard'
 import { Button, LiquidGlass, Text, TextField } from '../design'
@@ -14,6 +15,8 @@ import { Button, LiquidGlass, Text, TextField } from '../design'
 export function GuestJoinLobby({ roomId, onJoin }: { roomId: string; onJoin: (name: string) => void }) {
   const { t } = useI18n()
   const [name, setName] = useState('')
+  // SSR 出来的表单在水合完成前不接收输入：否则水合前敲进去的字会被 React 丢掉（受控值回到空）。
+  const hydrated = useHydrated()
   const location = useLocation()
   const trimmed = name.trim()
   const next = `${location.pathname}${location.search}`
@@ -30,7 +33,7 @@ export function GuestJoinLobby({ roomId, onJoin }: { roomId: string; onJoin: (na
         <Text as="p" variant="callout" tone="secondary" className="hig-vm-mono">{t('chat.webrtc.guestRoom', { id: roomId })}</Text>
         <form className="hig-vm-lobby-form" onSubmit={handleSubmit}>
           <AuthField label={t('chat.webrtc.guestName')} htmlFor="vm-guest-name">
-            <TextField
+            <TextField disabled={!hydrated}
               id="vm-guest-name"
               data-testid="vm-guest-name"
               value={name}

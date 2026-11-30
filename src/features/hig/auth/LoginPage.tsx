@@ -4,6 +4,7 @@ import { Eye, EyeOff, TriangleExclamationPoint } from 'lucide-react'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useRouter } from '@/lib/navigation'
+import { useHydrated } from '@/lib/useHydrated'
 import { Button, Glyph, IconButton, Text, TextField, Toggle } from '../design'
 import { UiPaneLoading } from '../framework'
 import { UI_ROUTES } from '../framework/routes'
@@ -28,6 +29,8 @@ function readRememberedUser(): string {
 
 export default function LoginPage() {
   const { t, locale } = useI18n()
+  // SSR 出来的表单在水合完成前不接收输入：否则水合前敲进去的字会被 React 丢掉（受控值回到空）。
+  const hydrated = useHydrated()
   const text = TEXT[locale] ?? TEXT['zh-CN']
   const authText = useAuthText()
   const router = useRouter()
@@ -89,7 +92,7 @@ export default function LoginPage() {
     >
       <form className="hig-auth-form" aria-label={t('auth.login.title')} onSubmit={handleSubmit} noValidate>
         <AuthField label={t('auth.login.userId')} htmlFor="login-user" error={userIdError}>
-          <TextField
+          <TextField disabled={!hydrated}
             id="login-user"
             name="user_id"
             autoComplete="username"
@@ -101,7 +104,7 @@ export default function LoginPage() {
         </AuthField>
         <AuthField label={t('auth.login.password')} htmlFor="login-password" error={passwordError}>
           <div className="hig-auth-control">
-            <TextField
+            <TextField disabled={!hydrated}
               id="login-password"
               name="password"
               type={showPassword ? 'text' : 'password'}
