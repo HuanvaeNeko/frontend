@@ -1,20 +1,13 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Languages, Monitor, Moon, Sun } from 'lucide-react'
-import { m, useReducedMotion } from 'motion/react'
-import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { ChevronDown, Languages, Monitor, Moon, Sun } from 'lucide-react'
+import { m } from 'motion/react'
+import { iconProps } from '@/features/hig/design'
 import { useI18n } from '@/i18n/I18nProvider'
-import { useSettingsStore } from '@/features/settings/store/settingsStore'
 import type { LanguagePreference } from '@/i18n/messages'
-import { cn } from '@/lib/utils'
+import { useSettingsStore } from '@/features/settings/store/settingsStore'
+import { useReduceMotion } from './useReduceMotion'
 
 type ThemeOption = 'light' | 'dark' | 'auto'
 
@@ -38,31 +31,29 @@ function ThemeButton({
   children: ReactNode
 }) {
   return (
-    <Button
+    <button
       type="button"
-      variant="ghost"
-      size="icon"
-      className={cn(
-        'relative h-8 w-8',
-        active
-          ? 'text-primary-foreground hover:bg-transparent hover:text-primary-foreground'
-          : 'text-slate-600 dark:text-slate-300',
-      )}
+      className="hig-icon-btn hig-pressable landing-theme-btn"
       aria-label={label}
       aria-pressed={active}
       onClick={onClick}
     >
-      <span className="relative">{children}</span>
-    </Button>
+      {children}
+    </button>
   )
 }
 
+/**
+ * 语言 + 主题控件。行为和之前完全一样（语言写进设置里的 language，主题写进 theme），
+ * 只是换成了 HIG 玻璃：语言是一个原生 <select> 套在玻璃胶囊里（不用 Radix Select，少一份首屏 JS），
+ * 主题是三个 32px 的圆形图标按钮 + 一个平移的高亮块。
+ */
 export default function LandingControls() {
   const { t } = useI18n()
   const language = useSettingsStore((s) => s.language)
   const theme = useSettingsStore((s) => s.theme)
   const setSetting = useSettingsStore((s) => s.setSetting)
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useReduceMotion()
 
   const themeOptions: ReadonlyArray<{ value: ThemeOption; label: string; Icon: typeof Sun }> = [
     { value: 'light', label: t('landing.controls.themeLight'), Icon: Sun },
@@ -70,41 +61,41 @@ export default function LandingControls() {
     // 与设置页（AppearanceSection）同一个 key：两个入口在同一种界面语言下说同一套话
     { value: 'auto', label: t('settings.themeAuto'), Icon: Monitor },
   ]
+  const themeIndex = Math.max(
+    themeOptions.findIndex((option) => option.value === theme),
+    0,
+  )
 
   return (
-    <div className="absolute right-4 top-4 z-20 flex flex-wrap items-center gap-2 sm:right-10 sm:top-8">
-      <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white/75 px-2 py-1 backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/65">
-        <Languages className="h-4 w-4 text-slate-600 dark:text-slate-300" />
-        <Select value={language} onValueChange={(value) => setSetting('language', value as LanguagePreference)}>
-          <SelectTrigger className="h-8 w-[102px] border-none bg-transparent px-1 text-xs tracking-[0.08em] shadow-none focus:ring-0 sm:w-[126px] dark:text-slate-100">
-            <SelectValue placeholder={t('landing.controls.language')} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="auto">{t('settings.languageOptions.auto')}</SelectItem>
-            <SelectItem value="zh-CN">{t('settings.languageOptions.zhCN')}</SelectItem>
-            <SelectItem value="en-US">{t('settings.languageOptions.enUS')}</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+    <div className="landing-controls">
+      <label className="hig-glass landing-lang">
+        <Languages {...iconProps(17)} />
+        <select
+          className="landing-lang-select"
+          aria-label={t('landing.controls.language')}
+          value={language}
+          onChange={(event) => setSetting('language', event.target.value as LanguagePreference)}
+        >
+          <option value="auto">{t('settings.languageOptions.auto')}</option>
+          <option value="zh-CN">{t('settings.languageOptions.zhCN')}</option>
+          <option value="en-US">{t('settings.languageOptions.enUS')}</option>
+        </select>
+        <ChevronDown {...iconProps(17)} />
+      </label>
 
-      <div className="relative flex items-center gap-1 rounded-xl border border-slate-200 bg-white/75 p-1 backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/65">
+      <div className="hig-glass landing-theme">
         {/* 高亮块压在按钮下面：按钮自己是透明底，图标颜色随选中态切换 */}
         <m.span
-          className="pointer-events-none absolute left-1 top-1 h-8 w-8 rounded-md bg-primary"
+          className="landing-theme-thumb"
           // initial={false}：首帧直接落在当前主题的槽位，不要每次打开页面都从「浅色」滑过去
           initial={false}
-          animate={{ x: Math.max(themeOptions.findIndex((option) => option.value === theme), 0) * THEME_SLOT_PITCH }}
+          animate={{ x: themeIndex * THEME_SLOT_PITCH }}
           transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 }}
           aria-hidden="true"
         />
         {themeOptions.map(({ value, label, Icon }) => (
-          <ThemeButton
-            key={value}
-            active={theme === value}
-            label={label}
-            onClick={() => setSetting('theme', value)}
-          >
-            <Icon className="h-4 w-4" />
+          <ThemeButton key={value} active={theme === value} label={label} onClick={() => setSetting('theme', value)}>
+            <Icon {...iconProps(17)} />
           </ThemeButton>
         ))}
       </div>

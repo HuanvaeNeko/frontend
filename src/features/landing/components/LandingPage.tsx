@@ -1,19 +1,34 @@
-import { useLoaderData } from 'react-router'
-import { useI18n } from '@/i18n/I18nProvider'
-import { ROUTES } from '@/lib/routes'
-import DownloadBar from './DownloadBar'
+'use client'
 
-/** 占位：新首页由 feat/landing-redesign 的落地页部分替换，这里只保证路由能跑、下载条有数据。 */
+import { useLoaderData } from 'react-router'
+import DownloadBar from './DownloadBar'
+import { RELEASES_URL } from '@/lib/releases/endpoints'
+import DetailsSection from './DetailsSection'
+import HeroSection from './HeroSection'
+import { LandingRoot } from './LandingRoot'
+import LandingFooter from './LandingFooter'
+import LandingNav from './LandingNav'
+import MomentsSection from './MomentsSection'
+
+/**
+ * 落地页：导航 → 首屏 → 功能（滚动叙事）→ 还有这些 → 下载条 → 页脚。
+ * release 由路由 loader 给（home.tsx），这里只是把它分发给需要版本的几块；拿不到就用 releases 列表页兜底。
+ */
 export default function LandingPage() {
-  const { t } = useI18n()
   const { release } = useLoaderData<typeof import('@/app/routes/home').loader>()
+  const changelogHref = release?.htmlUrl || RELEASES_URL
+
   return (
-    <main className="h-full w-full overflow-y-auto bg-slate-50 dark:bg-slate-950">
-      <h1 className="p-10 text-4xl font-bold">{t('landing.hero.title')}</h1>
-      <DownloadBar release={release} />
-      <p className="p-10">
-        <a href={ROUTES.auth.login} className="text-sky-600">{t('landing.hero.openApp')}</a>
-      </p>
-    </main>
+    <LandingRoot>
+      <LandingNav changelogHref={changelogHref} />
+      <HeroSection release={release} changelogHref={changelogHref} />
+      <MomentsSection />
+      <DetailsSection />
+      {/* 导航里的「下载」指向这里：锚点落在下载条上，页脚在它下面 */}
+      <div id="download" className="landing-download">
+        <DownloadBar release={release} />
+      </div>
+      <LandingFooter changelogHref={changelogHref} />
+    </LandingRoot>
   )
 }
