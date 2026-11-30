@@ -2,6 +2,8 @@
 FROM oven/bun:1.3.14-alpine AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
+# bun 的 patchedDependencies 指向 patches/ 目录，少了它 frozen install 会直接报 Couldn't find patch file
+COPY patches ./patches
 RUN bun install --frozen-lockfile
 
 # 只装 package.json 里 dependencies 那部分（react-router / three / motion /
@@ -12,6 +14,7 @@ RUN bun install --frozen-lockfile
 FROM oven/bun:1.3.14-alpine AS prod-deps
 WORKDIR /app
 COPY package.json bun.lock ./
+COPY patches ./patches
 RUN bun install --production --frozen-lockfile
 
 FROM oven/bun:1.3.14-alpine AS build
