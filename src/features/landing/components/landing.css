@@ -1,0 +1,601 @@
+/* ════════════════════════════════════════════════════════════════
+   落地页（Landing）
+   只写落地页自己的布局；颜色、圆角、字号、动效曲线全部用 hig.css 的令牌，
+   不出现任何 Tailwind 的 slate / sky 色值。断点和 app 一致：1024（桌面）/ 768（手机 ↔ 平板）。
+   ════════════════════════════════════════════════════════════════ */
+
+/* ─── 根与滚动容器 ─── */
+/* html/body 在全局样式里是 overflow:hidden + 100% 高，落地页自己滚：
+   <main id="top"> 是真正的滚动容器，useScrollDrive / useDrawOnReveal / ConstellationCanvas 都按这个 id 找它。 */
+.landing {
+  position: relative;
+  min-height: 100dvh;
+  background: var(--bg-grouped);
+  color: var(--label);
+  overflow: clip;
+}
+.landing-scroller {
+  position: relative;
+  z-index: 1;
+  height: 100dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: none;
+  scroll-behavior: smooth;
+  scroll-padding-top: 84px;
+}
+.landing-section,
+.landing-moments-stack,
+.landing-details,
+.landing-download,
+.landing-footer-inner,
+.landing-hero-inner,
+.landing-moments-pin {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding-left: var(--layout-margin);
+  padding-right: var(--layout-margin);
+}
+#features,
+#download {
+  scroll-margin-top: 72px;
+}
+
+/* ─── 首屏入场：CSS keyframes，backwards 填充 + ≤ 400ms 延迟 ─── */
+/* backwards 的意思是动画开始前就处于「起始帧」，而 SSR 出来的内容本来就在；
+   延迟最长 240ms，就算动画被关掉也只是多停一会儿，不会出现「可见 → 消失 → 再出现」。 */
+.landing-rise {
+  animation: landing-rise 640ms var(--ease-sheet) backwards;
+  animation-delay: var(--landing-delay, 0ms);
+}
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.hig[data-reduce-motion='true'] .landing-rise,
+html.reduce-motion .landing-rise {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-rise {
+    animation: none;
+  }
+  .landing-scroller {
+    scroll-behavior: auto;
+  }
+  .landing-step,
+  .landing-card {
+    transition: none;
+  }
+}
+
+/* ─── 导航：悬浮玻璃胶囊 ─── */
+.landing-nav {
+  position: fixed;
+  top: 12px;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--layout-margin);
+  pointer-events: none;
+}
+.landing-nav-capsule {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 56px;
+  max-width: 100%;
+  padding: 0 10px 0 18px;
+}
+.landing-nav-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 8px;
+  color: var(--label);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.landing-nav-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, var(--tint), var(--sys-indigo));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.landing-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.landing-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--r-capsule);
+  color: var(--label-secondary);
+  text-decoration: none;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-standard);
+}
+.landing-nav-link:hover,
+.landing-nav-link[data-active='true'] {
+  color: var(--label);
+}
+/* 选中态的胶囊块压在文字下面：胶囊自己 isolation:isolate，负 z-index 只会压到玻璃底之上、文字之下 */
+.landing-nav-pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--fill-tertiary);
+}
+.landing-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+}
+/* 桌面隐藏菜单按钮：.hig-icon-btn 自己也是 display 规则，多带一层 .landing-nav 才能赢 */
+.landing-nav .landing-nav-menu-btn {
+  display: none;
+}
+
+/* 语言 / 主题控件（LandingControls） */
+.landing-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.landing-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 8px 0 10px;
+  color: var(--label-secondary);
+}
+.landing-lang-select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  padding: 0 2px;
+  cursor: pointer;
+}
+.landing-lang-select option {
+  /* 下拉列表跟着系统配色：暗色主题下不至于白底白字 */
+  background: var(--bg-grouped-secondary);
+  color: var(--label);
+}
+.landing-theme {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 1px;
+}
+.landing-theme-thumb {
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--fill-secondary);
+}
+.landing-theme .landing-theme-btn {
+  position: relative;
+  color: var(--label-secondary);
+}
+.landing-theme-btn[aria-pressed='true'] {
+  color: var(--label);
+}
+
+/* 手机上的菜单 sheet：贴底、全宽，入场交给 Motion（所以关掉 .hig-sheet 自己的 keyframes）
+   .hig-overlay / .hig-sheet 的规则在本文件之后加载，这里的覆盖都多带一层 .landing */
+.landing .landing-nav-overlay {
+  align-items: flex-end;
+  padding: 0;
+  animation: none;
+}
+.landing .landing-nav-sheet {
+  width: min(560px, 100%);
+  max-height: 88dvh;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  animation: none;
+}
+.landing .landing-nav-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-4) var(--sp-4) var(--sp-2);
+}
+.landing-nav-sheet-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-1) var(--sp-4) var(--sp-2);
+}
+.landing-nav-sheet .landing-nav-link {
+  height: 50px;
+  padding: 0 14px;
+  border-radius: var(--r-control);
+  font-size: var(--fs-title3);
+  line-height: var(--lh-title3);
+  font-weight: 600;
+}
+.landing-nav-sheet .landing-nav-pill {
+  display: none;
+}
+.landing .landing-nav-sheet-footer {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4) var(--sp-5);
+}
+.landing-nav-sheet-footer .landing-controls {
+  justify-content: center;
+}
+.landing-nav-sheet-ctas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+
+/* ─── 首屏 ─── */
+.landing-hero {
+  padding: calc(12px + 56px + 28px) 0 48px;
+}
+.landing-hero-inner {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+}
+.landing-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 600px;
+}
+.landing-release-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  color: var(--label-secondary);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-standard);
+}
+.landing-release-pill:hover {
+  color: var(--label);
+}
+.landing-release-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sys-green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sys-green) 24%, transparent);
+}
+.landing-hero-title {
+  margin: 0;
+  max-width: 16ch;
+}
+.landing-hero-copy .landing-hero-desc {
+  margin: 0;
+  max-width: 46ch;
+  font-size: var(--fs-title3);
+  line-height: var(--lh-title3);
+}
+.landing-hero-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+.landing-hero-platforms {
+  margin: 0;
+}
+/* 产品窗口 + 背后的星空：stage 比 window 大一圈，星空画在整个 stage 上，窗口只占中间 */
+.landing-hero-stage {
+  position: relative;
+  padding: 5% 4%;
+}
+.landing-hero-window {
+  position: relative;
+  z-index: 1;
+}
+
+/* ─── 功能：滚动叙事 ─── */
+.landing-kicker {
+  margin: 0 0 20px;
+}
+.landing-step-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 20px;
+  margin-top: 2px;
+  padding: 0 7px;
+  border-radius: var(--r-capsule);
+  background: var(--tint);
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* pinned（桌面 + 允许动效）：整段 = 一屏 + 四步各走 65dvh，里面的 grid sticky 钉住 */
+.landing-moments[data-layout='pinned'] {
+  height: calc(100dvh + 260dvh);
+}
+.landing-moments-pin {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 48px;
+  align-items: center;
+  padding-top: 80px;
+  padding-bottom: 48px;
+  box-sizing: border-box;
+}
+.landing-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.landing-step {
+  display: flex;
+  gap: 14px;
+  opacity: 0.42;
+  transition: opacity var(--dur-normal) var(--ease-standard);
+}
+.landing-step[data-active='true'] {
+  opacity: 1;
+}
+.landing-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.landing-step-text p {
+  margin: 0;
+  max-width: 40ch;
+}
+.landing .landing-moments-stage .showcase[data-variant='hero'] {
+  height: min(clamp(420px, 36vw, 580px), calc(100dvh - 136px));
+}
+
+/* stacked（手机 / 平板 / 减少动态效果）：四张卡片，滚到时淡入 */
+.landing-moments-stack {
+  padding-top: 72px;
+  padding-bottom: 24px;
+}
+.landing-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.landing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: var(--r-section);
+  background: var(--bg-grouped-secondary);
+  box-shadow: 0 0 0 0.5px var(--separator);
+  transition:
+    opacity 600ms var(--ease-sheet),
+    transform 600ms var(--ease-sheet);
+}
+/* 只有 data-reveal-armed（挂载后才打上）的列表才隐藏未到的卡片；已标记 data-revealed 的立刻恢复 */
+.landing-cards[data-reveal-armed] .landing-card:not([data-revealed]) {
+  opacity: 0;
+  transform: translateY(28px);
+}
+.landing-card-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.landing-card-copy p {
+  margin: 0;
+}
+.landing-card-window {
+  margin-top: 4px;
+}
+
+/* ─── 还有这些 ─── */
+.landing-details {
+  padding-top: 56px;
+  padding-bottom: 40px;
+}
+.landing-section-title {
+  margin: 0 0 20px;
+}
+.landing-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.landing-detail-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: var(--r-section);
+}
+.landing-detail-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tint) 14%, transparent);
+  color: var(--tint);
+}
+.landing-detail-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.landing-detail-text p {
+  margin: 0;
+}
+
+/* ─── 下载条 + 页脚 ─── */
+.landing-download {
+  padding-top: 24px;
+}
+.landing-footer {
+  padding: 40px 0 calc(32px + env(safe-area-inset-bottom));
+}
+.landing-footer-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.landing-footer-inner p {
+  margin: 0;
+}
+.landing-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+}
+.landing-footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--label-secondary);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-standard);
+}
+.landing-footer-link:hover {
+  color: var(--label);
+}
+
+/* ─── 平板（≥ 768）：导航链接回来，卡片两列 ─── */
+@media (max-width: 1023px) {
+  .landing .landing-nav-login {
+    display: none;
+  }
+}
+@media (min-width: 768px) {
+  .landing-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+  }
+  .landing-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .landing-hero {
+    padding-top: calc(12px + 56px + 40px);
+  }
+}
+
+/* ─── 手机（< 768）：导航只剩 Logo + 菜单按钮，控件进 sheet ─── */
+@media (max-width: 767px) {
+  .landing-nav {
+    top: 8px;
+    padding: 0 12px;
+  }
+  .landing-nav-capsule {
+    width: 100%;
+    height: 52px;
+    justify-content: space-between;
+    padding: 0 8px 0 14px;
+  }
+  .landing-nav-logo {
+    margin-right: 0;
+  }
+  .landing-nav-links,
+  .landing-nav-actions {
+    display: none;
+  }
+  .landing-nav .landing-nav-menu-btn {
+    display: inline-flex;
+  }
+  .landing-hero {
+    padding-top: calc(8px + 52px + 24px);
+    padding-bottom: 32px;
+  }
+  .landing-hero-inner {
+    gap: 28px;
+  }
+  /* 手机上 iOS 档位的 title3 有 20px，当正文段落太大了，用 body（17px） */
+  .landing-hero-copy .landing-hero-desc {
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
+  }
+  .landing-hero-stage {
+    margin: 0 calc(var(--layout-margin) * -1);
+    padding: 4% 2%;
+  }
+  .landing-moments-stack {
+    padding-top: 48px;
+  }
+  .landing-details {
+    padding-top: 40px;
+  }
+  .landing-detail-card {
+    padding: 16px;
+  }
+}
+
+/* ─── 桌面（≥ 1024）：首屏两列 ─── */
+@media (min-width: 1024px) {
+  .landing-hero {
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding-top: 80px;
+    padding-bottom: 48px;
+  }
+  .landing-hero-inner {
+    grid-template-columns: minmax(0, 9fr) minmax(0, 12fr);
+    gap: 40px;
+  }
+}

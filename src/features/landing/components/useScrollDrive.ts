@@ -13,6 +13,10 @@ export interface ScrollDriveOptions {
   end?: string
   /** scrub：数字 = 滚动停下后用几秒追上；true = 立刻 */
   scrub?: number | boolean
+  /** 滚动更新进度时的回调（例如拿进度去切场景）。和 progress 一样不是 state，不会触发重渲染。 */
+  onUpdate?: (progress: number) => void
+  /** 关掉后不加载 GSAP、不绑定滚动（例如布局退化成手机堆叠时）。 */
+  enabled?: boolean
 }
 
 /** 落地页真正的滚动容器是 <main id="top">，不是 window。 */
@@ -39,7 +43,7 @@ export function landingMotionDisabled(root: HTMLElement = document.documentEleme
  * 它的 effect 先于本 hook 所在组件的 effect 执行——首帧去读 progress 时必须已经是 1。
  */
 export function useScrollDrive<T extends HTMLElement>(options: ScrollDriveOptions = {}) {
-  const { start = 'top bottom', end = 'bottom top', scrub = 0.6 } = options
+  const { start = 'top bottom', end = 'bottom top', scrub = 0.6, onUpdate, enabled = true } = options
   const ref = useRef<T | null>(null)
   const drive = useMemo<ScrollDrive>(() => {
     let current = 0
@@ -54,7 +58,7 @@ export function useScrollDrive<T extends HTMLElement>(options: ScrollDriveOption
 
   useEffect(() => {
     const el = ref.current
-    if (!el || landingMotionDisabled()) return
+    if (!el || !enabled || landingMotionDisabled()) return
 
     let active = true
     let dispose: (() => void) | null = null
@@ -69,9 +73,12 @@ export function useScrollDrive<T extends HTMLElement>(options: ScrollDriveOption
 
       // scroller 显式写在触发器上，不依赖 LandingGsapOrchestrator 设置的全局 defaults，
       // 这样这个 hook 在别的页面也能直接用。
+      // onUpdate 挂在补间上而不是 ScrollTrigger 上：scrub 有平滑时，滚动事件只触发一次，
+      // 而 progress 是随后几十帧才追上的——挂在触发器上会永远慢半拍。
       const tween = gsap.to(drive, {
         progress: 1,
         ease: 'none',
+        onUpdate: onUpdate ? () => onUpdate(drive.progress) : undefined,
         scrollTrigger: {
           trigger: el,
           scroller: resolveLandingScroller() ?? undefined,
@@ -92,7 +99,7 @@ export function useScrollDrive<T extends HTMLElement>(options: ScrollDriveOption
       active = false
       dispose?.()
     }
-  }, [drive, end, scrub, start])
+  }, [drive, enabled, end, onUpdate, scrub, start])
 
   return { ref, drive }
 }

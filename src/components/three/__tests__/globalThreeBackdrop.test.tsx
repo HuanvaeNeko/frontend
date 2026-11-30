@@ -95,11 +95,10 @@ describe('backdropBlockedByDevice —— 受限设备不加载 three', () => {
 })
 
 describe('GlobalThreeBackdrop —— 什么时候加载 backdropScene', () => {
-  it('首页 / 桌面：空闲时加载 landing 变体，开启动效', async () => {
+  it('首页 / 桌面：落地页自带 HIG 壁纸 + p5 星空，不再叠 three 粒子', async () => {
     renderAt('/')
     await flushIdle()
-    expect(mountBackdrop).toHaveBeenCalledTimes(1)
-    expect(mountBackdrop.mock.calls[0]?.[1]).toMatchObject({ variant: 'landing', enableMotion: true })
+    expect(mountBackdrop).not.toHaveBeenCalled()
   })
 
   it('/app 下加载 app 变体；prefers-reduced-motion 只是关动效，不是不加载', async () => {
@@ -146,6 +145,6 @@ describe('GlobalThreeBackdrop —— 什么时候加载 backdropScene', () => {
     const el = container.firstElementChild as HTMLElement
     expect(el).toHaveAttribute('aria-hidden', 'true')
     expect(el.className).toContain('pointer-events-none')
-    expect(el.style.opacity).toBe('0.56')
+    expect(el.style.opacity).toBe('0.34')
   })
 })
