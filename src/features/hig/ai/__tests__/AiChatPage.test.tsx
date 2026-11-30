@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { usePathname } from '@/lib/navigation'
 import { aiChatApi } from '@/features/ai/api/aiChat'
 import { useApiConfigStore } from '@/store/apiConfig'
+import { useWSStore } from '@/store/wsStore'
 import AiChatPage from '../AiChatPage'
 import { AI_SESSIONS_STORAGE_KEY, useAiSessionsStore } from '../sessions'
 
@@ -44,6 +45,7 @@ beforeEach(() => {
   localStorage.clear()
   useAiSessionsStore.setState({ sessions: [], activeId: null })
   useApiConfigStore.getState().resetToDefault()
+  useWSStore.setState({ connected: false })
   send.mockReset()
 })
 
@@ -152,7 +154,7 @@ describe('AiChatPage', () => {
     expect(screen.getByTestId('ai-composer')).not.toBeDisabled()
   })
 
-  it('新建会话会切换激活会话；删除当前会话后回落到剩下的第一个', async () => {
+  it('新建会话会切换激活会话；删除会话需确认，删除当前会话后回落到剩下的第一个', async () => {
     useAiSessionsStore.setState({
       sessions: [
         { id: 's1', title: '一', conversationId: null, messages: [], createdAt: 1, updatedAt: 1 },
@@ -166,12 +168,53 @@ describe('AiChatPage', () => {
     const created = useAiSessionsStore.getState().activeId
     expect(created).not.toBeNull()
     expect(useAiSessionsStore.getState().sessions.map((s) => s.id)).toEqual([created, 's1', 's2'])
-    // 新会话排在最前，删掉它后激活会话回落到 s1；再删 s1（当前激活）回落到 s2
+
+    // 点删除先弹确认；取消则什么都不发生
     await fireEvent.click(screen.getAllByTestId('ai-session-delete')[0])
+    const firstDialog = await screen.findByRole('alertdialog', { name: '删除这个会话？' })
+    await fireEvent.click(within(firstDialog).getByRole('button', { name: '取消' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(useAiSessionsStore.getState().sessions.map((s) => s.id)).toEqual([created, 's1', 's2'])
+
+    // 确认后新会话被删，激活会话回落到 s1；再删 s1（当前激活）回落到 s2
+    await fireEvent.click(screen.getAllByTestId('ai-session-delete')[0])
+    await fireEvent.click(within(await screen.findByRole('alertdialog', { name: '删除这个会话？' })).getByRole('button', { name: '删除会话' }))
     expect(useAiSessionsStore.getState().activeId).toBe('s1')
     await fireEvent.click(screen.getAllByTestId('ai-session-delete')[0])
+    await fireEvent.click(within(await screen.findByRole('alertdialog', { name: '删除这个会话？' })).getByRole('button', { name: '删除会话' }))
     expect(useAiSessionsStore.getState().activeId).toBe('s2')
     expect(useAiSessionsStore.getState().sessions.map((s) => s.id)).toEqual(['s2'])
+  })
+
+  it('第一条消息之后推荐问题仍在输入条下方可用', async () => {
+    send.mockResolvedValue({ conversation_id: 'conv-1', reply: 'ok', tool_calls_used: [] })
+    renderAi()
+    await screen.findByText('您好！我是 AI 助手。有什么可以帮助您的吗？')
+    expect(screen.getByTestId('ai-quick-prompts').closest('.hig-ai-empty')).not.toBeNull()
+
+    fireEvent.change(screen.getByTestId('ai-composer'), { target: { value: '你好' } })
+    await fireEvent.click(screen.getByTestId('ai-send'))
+    expect(await screen.findByText('ok')).toBeInTheDocument()
+
+    expect(screen.getAllByTestId('ai-quick-prompts')).toHaveLength(1)
+    const prompts = screen.getByTestId('ai-quick-prompts')
+    expect(prompts.closest('.hig-ai-composer-wrap')).not.toBeNull()
+    const buttons = within(prompts).getAllByRole('button')
+    expect(buttons).toHaveLength(4)
+    fireEvent.click(buttons[0])
+    expect(screen.getByTestId('ai-composer')).toHaveValue('你好，请介绍一下自己')
+  })
+
+  it('标题旁的在线状态跟随 WS 连接状态', async () => {
+    useWSStore.setState({ connected: false })
+    renderAi()
+    expect(await screen.findByText('离线')).toBeInTheDocument()
+
+    act(() => {
+      useWSStore.setState({ connected: true })
+    })
+    expect(screen.getByText('在线')).toBeInTheDocument()
+    expect(screen.queryByText('离线')).not.toBeInTheDocument()
   })
 
   it('会话落盘到 localStorage（sessionScoped）', async () => {
