@@ -5,11 +5,11 @@ import { useAuthStore } from '@/features/auth/store/authStore'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useRouter } from '@/lib/navigation'
 import { PASSWORD_LIMITS } from '@/lib/passwordRules'
-import { Button, Glyph, IconButton, Text, TextField } from '../design'
+import { Button, Glyph, IconButton, TextField } from '../design'
 import { UiPaneLoading } from '../framework'
 import { UI_ROUTES } from '../framework/routes'
 import { useUiToast } from '../framework/toast'
-import { AuthActions, AuthCard, AuthField, useAuthText } from './AuthCard'
+import { AuthActions, AuthCard, AuthField } from './AuthCard'
 import { uiNextTarget } from './nextTarget'
 
 const TEXT = {
@@ -63,7 +63,6 @@ function StrengthBar({ level }: { level: 1 | 2 | 3 }) {
 export default function RegisterPage() {
   const { t, locale } = useI18n()
   const text = TEXT[locale] ?? TEXT['zh-CN']
-  const authText = useAuthText()
   const toast = useUiToast()
   const router = useRouter()
   const [params] = useSearchParams()
@@ -77,6 +76,7 @@ export default function RegisterPage() {
   const [submitted, setSubmitted] = useState(false)
   const [touched, setTouched] = useState<Partial<Record<keyof RegisterFormValues, boolean>>>({})
   const [showPassword, setShowPassword] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -129,16 +129,7 @@ export default function RegisterPage() {
     <AuthCard
       wide
       description={t('auth.register.description')}
-      footer={
-        <>
-          <Text variant="callout" tone="secondary">
-            {authText.hasAccount}
-          </Text>
-          <Button variant="plain" size="small" onClick={() => router.push(UI_ROUTES.auth.login)}>
-            {t('auth.register.toLogin')}
-          </Button>
-        </>
-      }
+      alternate={{ label: t('auth.register.toLogin'), to: UI_ROUTES.auth.login }}
     >
       <form className="hig-auth-form" aria-label={t('auth.register.title')} onSubmit={handleSubmit} noValidate>
         {error ? (
@@ -230,17 +221,22 @@ export default function RegisterPage() {
             ) : undefined
           }
         >
-          <TextField
-            id="register-confirm"
-            name="confirmPassword"
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="new-password"
-            placeholder={t('auth.register.confirmPasswordPlaceholder')}
-            value={values.confirmPassword}
-            onChange={(e) => set('confirmPassword')(e.target.value)}
-            onBlur={mark('confirmPassword')}
-            disabled={busy}
-          />
+          <div className="hig-auth-control">
+            <TextField
+              id="register-confirm"
+              name="confirmPassword"
+              type={showConfirm ? 'text' : 'password'}
+              autoComplete="new-password"
+              placeholder={t('auth.register.confirmPasswordPlaceholder')}
+              value={values.confirmPassword}
+              onChange={(e) => set('confirmPassword')(e.target.value)}
+              onBlur={mark('confirmPassword')}
+              disabled={busy}
+            />
+            <IconButton label={showConfirm ? t('auth.login.hidePassword') : t('auth.login.showPassword')} onClick={() => setShowConfirm((v) => !v)} disabled={busy}>
+              <Glyph icon={showConfirm ? EyeOff : Eye} size={17} />
+            </IconButton>
+          </div>
         </AuthField>
         <AuthField label={undefined} htmlFor="register-agree" error={visibleError('agreeTerms')}>
           <label className="hig-auth-check">

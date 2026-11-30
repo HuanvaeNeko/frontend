@@ -322,6 +322,12 @@
   pointer-events: none;
 }
 
+/* 输入条下方的推荐问题（外层 wrap 是 pointer-events: none，这里要恢复可点） */
+.hig-ai-composer-prompts {
+  pointer-events: auto;
+  padding: 0 var(--sp-4);
+}
+
 .hig-ai-config {
   display: flex;
   flex-direction: column;

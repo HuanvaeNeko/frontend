@@ -121,7 +121,8 @@
   margin-top: var(--sp-1);
 }
 
-.hig-auth-footer {
+/* 卡片下方的「还没有账户？ 创建新账户」：文案 + 链接，居中一行 */
+.hig-auth-alternate {
   display: flex;
   align-items: center;
   justify-content: center;

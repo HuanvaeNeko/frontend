@@ -10,20 +10,16 @@ import { UserAvatar } from '../framework/UserAvatar'
 import { UI_ROUTES } from '../framework/routes'
 import './settings.css'
 
-/** 预览版自有的文案。 */
+/** HIG 设置页自有的文案（没有 i18n 键的部分）。 */
 export const SETTINGS_TEXT = {
   'zh-CN': {
     effects: '效果',
     effectsHint: '关闭后界面过渡与动画会被禁用。',
     languageHint: '切换语言后，界面文案会立即更新。',
     unknownSection: '没有这个设置页面',
-    unknownSectionHint: '这个分类在预览版里还不存在。',
+    unknownSectionHint: '这个分类不存在，请从左侧列表选择。',
     buildTime: '构建时间',
     intro: '统一通信工作台。即时消息、AI 助手、会议协作集中在一个应用中。',
-    previewTitle: 'Apple HIG 预览版',
-    previewDesc: '当前界面按 Apple 人机界面指南（Liquid Glass）重建，仍在施工中。',
-    classicTitle: '旧版界面',
-    classicDesc: '功能更完整的现有界面',
     sessions: '会话',
   },
   'en-US': {
@@ -31,13 +27,9 @@ export const SETTINGS_TEXT = {
     effectsHint: 'Turn off to disable transitions and animations.',
     languageHint: 'Interface text updates immediately after switching.',
     unknownSection: 'No such settings page',
-    unknownSectionHint: 'This category does not exist in the preview yet.',
+    unknownSectionHint: 'This category does not exist. Pick one from the list.',
     buildTime: 'Build time',
     intro: 'A unified communication workspace for chat, AI and meetings.',
-    previewTitle: 'Apple HIG preview',
-    previewDesc: 'This UI is rebuilt following Apple’s Human Interface Guidelines (Liquid Glass) and is still under construction.',
-    classicTitle: 'Classic UI',
-    classicDesc: 'The existing interface with full features',
     sessions: 'Sessions',
   },
 } as const
