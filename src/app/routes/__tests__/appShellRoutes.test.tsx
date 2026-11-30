@@ -40,6 +40,9 @@ describe('路由表：ui 布局承载 /app/*（HIG 界面）', () => {
   it('工具页、AI 助手、资料页与聊天/联系人/设置同层（壳与守卫在页面组件里，不在路由表里）', () => {
     expect(uiChildFile('app/chat/:conversationId?')).toBe('routes/ui.chat.tsx')
     expect(uiChildFile('app/contacts')).toBe('routes/ui.contacts.tsx')
+    // 联系人详情页与 app/contacts 同级（父路由不渲染 Outlet）
+    expect(uiChildFile('app/contacts/friends/:userId')).toBe('routes/ui.contacts.friend.tsx')
+    expect(uiChildFile('app/contacts/groups/:groupId')).toBe('routes/ui.contacts.group.tsx')
     expect(uiChildFile('app/settings')).toBe('routes/ui.settings.tsx')
     expect(
       uiLayout()?.children?.find((c) => c.path === 'app/settings')?.children?.map((c) => c.file),

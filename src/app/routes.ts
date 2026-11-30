@@ -40,6 +40,9 @@ export default [
     // /app/chat 和 /app/chat/:conversationId 落在同一个模块：父路由不渲染 Outlet，子路由永远挂不上
     route('app/chat/:conversationId?', 'routes/ui.chat.tsx'),
     route('app/contacts', 'routes/ui.contacts.tsx'),
+    // 联系人详情：好友资料 / 群管理（与 app/contacts 同级，不在它下面——父路由不渲染 Outlet）
+    route('app/contacts/friends/:userId', 'routes/ui.contacts.friend.tsx'),
+    route('app/contacts/groups/:groupId', 'routes/ui.contacts.group.tsx'),
     route('app/settings', 'routes/ui.settings.tsx', [route(':section', 'routes/ui.settings.$section.tsx')]),
     route('app/profile', 'routes/ui.profile.tsx'),
     route('app/ai-chat', 'routes/ui.ai.tsx'),
