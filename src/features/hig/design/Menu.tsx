@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { HigPortal } from './Portal'
 import { LiquidGlass } from './LiquidGlass'
 
@@ -37,9 +37,12 @@ export interface MenuProps {
   children: (props: MenuRenderProps) => ReactNode
   align?: 'start' | 'end'
   className?: string
+  /** 锚点（包着触发器的 span）的样式，合并在默认的 `position: relative; display: inline-flex` 之后。
+   *  让整行当触发器时传 `{ display: 'flex', width: '100%', minWidth: 0 }`，行就能撑满容器。 */
+  anchorStyle?: CSSProperties
 }
 
-export function Menu({ items, onSelect, children, align = 'start', className }: MenuProps) {
+export function Menu({ items, onSelect, children, align = 'start', className, anchorStyle }: MenuProps) {
   const menuId = useId()
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
@@ -58,7 +61,10 @@ export function Menu({ items, onSelect, children, align = 'start', className }: 
     const first = items.findIndex((item) => !item.disabled)
     setActiveIndex(first)
     const onPointer = (event: PointerEvent) => {
-      if (anchor.current && !anchor.current.contains(event.target as Node)) close(false)
+      const target = event.target as Node
+      // 菜单本身是 portal 出去的，不在锚点里：点在菜单上不算「点外面」，否则 pointerdown 就把它卸载了，click 永远到不了。
+      if (menuRef.current?.contains(target)) return
+      if (anchor.current && !anchor.current.contains(target)) close(false)
     }
     const onFocusOut = (event: FocusEvent) => {
       if (anchor.current && !anchor.current.contains(event.target as Node) && !menuRef.current?.contains(event.target as Node)) close(false)
@@ -107,7 +113,7 @@ export function Menu({ items, onSelect, children, align = 'start', className }: 
   }
 
   return (
-    <span ref={anchor} className={['hig-menu-anchor', className ?? ''].filter(Boolean).join(' ')} style={{ position: 'relative', display: 'inline-flex' }}>
+    <span ref={anchor} className={['hig-menu-anchor', className ?? ''].filter(Boolean).join(' ')} style={{ position: 'relative', display: 'inline-flex', ...anchorStyle }}>
       {children({ open, toggle, triggerProps: { 'aria-haspopup': 'menu', 'aria-expanded': open, 'aria-controls': open ? menuId : undefined } })}
       {open ? (
         <HigPortal>
@@ -150,6 +156,7 @@ const MenuSurface = forwardRef<HTMLDivElement, MenuSurfaceProps>(function MenuSu
       className="hig-menu"
       role="menu"
       id={id}
+      radius="var(--r-popover)"
       style={{ position: 'fixed', top: anchorRect ? anchorRect.bottom + 6 : 0, left, transform: align === 'end' ? 'translateX(-100%)' : undefined, margin: 0 }}
     >
       {items.map((item, index) => (

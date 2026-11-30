@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react'
-import type { ElementType, ReactNode } from 'react'
+import type { ComponentPropsWithoutRef, ElementType, ReactNode } from 'react'
 import { iconProps } from './icons'
 
 /**
@@ -24,7 +24,8 @@ export function SectionFooter({ children, className }: { children: ReactNode; cl
   return <div className={['hig-section-footer', className ?? ''].filter(Boolean).join(' ')}>{children}</div>
 }
 
-export interface RowProps {
+/** 行上还能透传任意 HTML 属性（data-testid / onContextMenu / onKeyDown / tabIndex …），都会落到最外层元素上。 */
+export interface RowProps extends Omit<ComponentPropsWithoutRef<'div'>, 'title' | 'onClick' | 'children'> {
   title: ReactNode
   subtitle?: ReactNode
   /** 设置行的彩色方块图标。 */
@@ -42,20 +43,20 @@ export interface RowProps {
   onClick?: () => void
   disabled?: boolean
   className?: string
-  'aria-current'?: 'page' | 'true'
 }
 
 export function Row({ title, subtitle, icon, iconColor, leading, accessory, chevron, selected = false, href, onClick, disabled = false, className, ...rest }: RowProps) {
   const Tag: ElementType = href ? 'a' : onClick ? 'button' : 'div'
   const showChevron = chevron ?? Boolean(href || onClick)
   const classes = ['hig-row', className ?? ''].filter(Boolean).join(' ')
+  const { 'aria-current': ariaCurrent, ...passthrough } = rest
   const shared = {
     className: classes,
     'data-selected': selected ? 'true' : undefined,
-    'aria-current': selected ? ('page' as const) : rest['aria-current'],
+    'aria-current': selected ? ('page' as const) : ariaCurrent,
   }
   return (
-    <Tag {...(shared as Record<string, unknown>)} {...(href ? { href } : {})} {...(onClick ? { type: 'button', onClick, disabled } : {})}>
+    <Tag {...(passthrough as Record<string, unknown>)} {...(shared as Record<string, unknown>)} {...(href ? { href } : {})} {...(onClick ? { type: 'button', onClick, disabled } : {})}>
       {leading ?? (icon ? <span className="hig-row-icon" style={{ background: iconColor ?? 'var(--tint)' }}>{icon}</span> : null)}
       <span className="hig-row-main">
         <span className="hig-row-title">{title}</span>
