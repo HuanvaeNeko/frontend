@@ -11,11 +11,14 @@ import { usePinnedStore } from '@/features/chat/store/pinnedStore'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useRouter } from '@/lib/navigation'
 import { Badge, Button, Glyph, IconButton, Menu, SearchField, SectionHeader, Text, Toolbar, ToolbarFlex, type MenuItem } from '../design'
-import { UI_ROUTES, UiActionButton, UiEmptyPane, UiPaneLoading, UserAvatar, uiChatPath } from '../framework'
+import { UI_ROUTES, UiActionButton, UiEmptyPane, UserAvatar, uiChatPath } from '../framework'
 import type { ContactsAdd } from './contactsDialogs'
 import { useRowMenuTrigger } from './rowMenu'
 import { useText } from './text'
 import './chatList.css'
+
+/** 加载骨架的占位行。key 用固定字符串，不跟下标走。 */
+const SKELETON_ROWS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const
 
 /** 整行当菜单触发器：Menu 的锚点 span 得撑满容器 */
 const ROW_ANCHOR = { display: 'flex', width: '100%', minWidth: 0 } as const
@@ -159,7 +162,20 @@ export function ConversationListPane({ selectedId }: { selectedId: string | null
 
   let body: ReactNode
   if (loadState === 'loading') {
-    body = <UiPaneLoading label={t('shell.list.loading')} />
+    // 列表还没回来：先按真实会话行的形状画骨架（头像 + 两行文字），不整栏转圈
+    body = (
+      <div className="hig-sidebar-rows" role="status" aria-busy="true" aria-label={t('shell.list.loading')} data-testid="list-loading">
+        {SKELETON_ROWS.map((row, index) => (
+          <div key={row} className="hig-boot-row">
+            <span className="hig-boot-avatar" />
+            <span className="hig-boot-lines">
+              <span className="hig-boot-line" style={{ width: `${54 + ((index * 29) % 30)}%` }} />
+              <span className="hig-boot-line hig-boot-line--short" />
+            </span>
+          </div>
+        ))}
+      </div>
+    )
   } else if (loadState === 'error') {
     body = (
       <UiEmptyPane

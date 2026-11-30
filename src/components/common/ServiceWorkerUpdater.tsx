@@ -3,8 +3,14 @@ import { usePathname } from '@/lib/navigation'
 import { applyUpdate, isReloadSafe, pageBuildVersion, workerBuildVersion } from '@/lib/swUpdate'
 
 interface ServiceWorkerUpdaterProps {
-  /** 长时间打开的页面多久检查一次 sw.js 是否有新版本（毫秒） */
+  /** 长时间打开的页面多久检查一次 sw.js 有没有新版本（毫秒） */
   checkInterval?: number
+  /**
+   * 页面启动后推迟多久再注册 Service Worker（毫秒）。首次访问时 SW 一装上就开始预缓存
+   * 外壳（几百 KB），正好撞上页面自己的首批接口请求，把带宽抢走；晚几秒注册没任何影响
+   * （导航请求本来就是 NetworkOnly，离线兜底不靠它）。默认 3 秒。
+   */
+  registerDelayMs?: number
 }
 
 /**
@@ -23,7 +29,7 @@ interface ServiceWorkerUpdaterProps {
  * 推迟是安全的：新 SW 在 waiting 期间，旧 SW 连同它的预缓存都还在，本页之后懒加载的
  * 旧哈希 chunk 仍然能从旧预缓存取到。
  */
-export default function ServiceWorkerUpdater({ checkInterval = 60_000 }: ServiceWorkerUpdaterProps) {
+export default function ServiceWorkerUpdater({ checkInterval = 60_000, registerDelayMs = 3000 }: ServiceWorkerUpdaterProps) {
   const pathname = usePathname()
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null)
   const pendingRef = useRef(false)
@@ -90,9 +96,10 @@ export default function ServiceWorkerUpdater({ checkInterval = 60_000 }: Service
     sw.addEventListener('controllerchange', onControllerChange)
     cleanups.push(() => sw.removeEventListener('controllerchange', onControllerChange))
 
-    void sw
-      .register('/sw.js', { updateViaCache: 'none' })
-      .then((registration) => {
+    const registerWorker = () => {
+      void sw
+        .register('/sw.js', { updateViaCache: 'none' })
+        .then((registration) => {
         if (cancelled) return
         registrationRef.current = registration
 
@@ -113,7 +120,15 @@ export default function ServiceWorkerUpdater({ checkInterval = 60_000 }: Service
         registration.addEventListener('updatefound', onUpdateFound)
         cleanups.push(() => registration.removeEventListener('updatefound', onUpdateFound))
       })
-      .catch((error: unknown) => console.error('Service Worker 注册失败:', error))
+        .catch((error: unknown) => console.error('Service Worker 注册失败:', error))
+    }
+    // 推迟注册：给首屏数据和懒加载的页面代码让路（见 registerDelayMs 的说明）
+    if (registerDelayMs > 0) {
+      const timer = window.setTimeout(registerWorker, registerDelayMs)
+      cleanups.push(() => window.clearTimeout(timer))
+    } else {
+      registerWorker()
+    }
 
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') tryApply()
@@ -132,7 +147,7 @@ export default function ServiceWorkerUpdater({ checkInterval = 60_000 }: Service
       cancelled = true
       for (const cleanup of cleanups) cleanup()
     }
-  }, [checkInterval, tryApply])
+  }, [checkInterval, registerDelayMs, tryApply])
 
   // 站内跳转：首次渲染不算，只有路径真的变了才是「用户在换页面」
   useEffect(() => {

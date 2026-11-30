@@ -1,5 +1,5 @@
 import { stubViewport } from '@/components/shell/__tests__/viewportStub'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { RouterProvider, createMemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,7 +9,7 @@ import { useProfileStore } from '@/features/profile/store/profileStore'
 import { UiNotCoveredPage } from '../UiNotCoveredPage'
 import { UI_ROUTES } from '../routes'
 import { UiRoot } from '../UiRoot'
-import { UiShell } from '../UiShell'
+import { UiBootFallback, UiShell } from '../UiShell'
 
 vi.mock('@/i18n/I18nProvider', async () => {
   const { messages } = await import('@/i18n/messages')
@@ -63,15 +63,18 @@ describe('ProtectedRoute 的预览版选项', () => {
 })
 
 describe('UiRoot', () => {
-  it('挂载前只渲染占位（SSR 快照），挂载后套上 .hig 根并带上主题', async () => {
-    // 服务端渲染走的就是这条路：玻璃、位移图都是客户端的事，所以首帧只能是占位。
+  it('整棵树参与服务端渲染：首帧画的就是界面本身，主题等挂载后才写', async () => {
+    // /ui 的样式全是静态 class，服务端就能把登录表单、外壳骨架画出来，不再先画一个「加载中」。
+    // 设置里的主题在服务端读不到，所以 SSR 不写 data-theme；挂载前的暗色由 <html class="dark">
+    // 经 CSS 选择器兜住，不会先亮后暗。
     const html = renderToString(
       <UiRoot>
         <div>预览内容</div>
       </UiRoot>,
     )
-    expect(html).toContain('data-ui-root="pending"')
-    expect(html).not.toContain('预览内容')
+    expect(html).toContain('预览内容')
+    expect(html).toContain('hig-wallpaper')
+    expect(html).not.toContain('data-theme=')
     render(
       <UiRoot>
         <div>预览内容</div>
@@ -83,6 +86,57 @@ describe('UiRoot', () => {
     expect(root.getAttribute('data-theme')).toBe('light')
     expect(root.querySelector('.hig-wallpaper')).toBeTruthy()
     expect(root.querySelector('[data-hig-portal]')).toBeTruthy()
+  })
+})
+
+describe('UiBootFallback', () => {
+  it('默认：玻璃导航轨 + 内容卡片骨架，没有列表栏', () => {
+    stubViewport(1280)
+    render(<UiBootFallback />)
+    const boot = document.querySelector('[data-ui-boot="pending"]') as HTMLElement
+    expect(boot).toBeTruthy()
+    expect(boot.getAttribute('role')).toBe('status')
+    expect(boot.querySelector('.hig-boot-rail.hig-glass')).toBeTruthy()
+    expect(boot.querySelectorAll('.hig-boot-tile')).toHaveLength(4)
+    expect(boot.querySelector('.hig-boot-sidebar')).toBeNull()
+    expect(boot.querySelector('.hig-boot-pane-list')).toBeNull()
+    expect(boot.querySelector('.hig-boot-card')).toBeTruthy()
+    expect(boot.querySelector('[data-testid="ui-content-column"]')).toBeTruthy()
+  })
+
+  it('聊天页没选会话：列表骨架（侧栏 + 整页两份摆法）+ 真实空态；选了会话：气泡 + 输入栏骨架', () => {
+    render(<UiBootFallback withList mode="list" listTitle="消息" content={<p>真实空态</p>} />)
+    const list = document.querySelector('[data-ui-boot="pending"]') as HTMLElement
+    expect(list.getAttribute('data-boot-mode')).toBe('list')
+    // 留哪一份由 CSS 按断点挑；两份都在，各 7 行
+    expect(list.querySelectorAll('.hig-boot-sidebar .hig-boot-row')).toHaveLength(7)
+    expect(list.querySelectorAll('.hig-boot-pane-list .hig-boot-row')).toHaveLength(7)
+    expect(list.querySelector('.hig-boot-list-title')?.textContent).toBe('消息')
+    expect(list.querySelector('.hig-boot-pane-main')?.textContent).toContain('真实空态')
+    expect(list.querySelector('.hig-boot-card')).toBeNull()
+    cleanup()
+
+    render(<UiBootFallback withList kind="chat" mode="conversation" listTitle="消息" />)
+    const conv = document.querySelector('[data-ui-boot="pending"]') as HTMLElement
+    expect(conv.getAttribute('data-boot-mode')).toBe('conversation')
+    expect(conv.querySelectorAll('.hig-boot-bubble')).toHaveLength(5)
+    expect(conv.querySelectorAll('.hig-boot-bubble--own')).toHaveLength(2)
+    expect(conv.querySelector('.hig-boot-composer')).toBeTruthy()
+    expect(conv.querySelector('.hig-boot-tabbar')).toBeTruthy()
+    // 手机宽度下同一份标记（隐藏交给 CSS 媒体查询）
+    stubViewport(390)
+    cleanup()
+    render(<UiBootFallback withList kind="chat" mode="conversation" />)
+    const phone = document.querySelector('[data-ui-boot="pending"]') as HTMLElement
+    expect(phone.querySelectorAll('.hig-boot-sidebar .hig-boot-row')).toHaveLength(7)
+    expect(phone.querySelector('.hig-boot-tabbar')).toBeTruthy()
+  })
+
+  it('普通页面骨架带页面标题：首帧里有真文字', () => {
+    render(<UiBootFallback title="联系人" />)
+    const boot = document.querySelector('[data-ui-boot="pending"]') as HTMLElement
+    expect(boot.querySelector('h1')?.textContent).toBe('联系人')
+    expect(boot.getAttribute('data-boot-mode')).toBe('list')
   })
 })
 

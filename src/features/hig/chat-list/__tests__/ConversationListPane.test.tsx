@@ -248,11 +248,14 @@ describe('ConversationListPane（HIG 侧栏列表）', () => {
     expect(locationOf(router)).toBe('/ui/contacts?tab=groups&add=join-group')
   })
 
-  it('加载中显示进度指示器；没有会话时显示空态和添加好友入口', () => {
+  it('加载中显示骨架行；没有会话时显示空态和添加好友入口', () => {
     hoisted.conversations = { conversations: [], status: 'loading' }
     renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
-    expect(screen.getByRole('status')).toHaveAttribute('aria-label', '加载中')
-    expect(screen.getByText('加载中...')).toBeInTheDocument()
+    // 不再整栏转圈：按真实会话行的形状画骨架
+    const loading = screen.getByRole('status')
+    expect(loading).toHaveAttribute('aria-label', '加载中...')
+    expect(loading).toHaveAttribute('data-testid', 'list-loading')
+    expect(loading.querySelectorAll('.hig-boot-row')).toHaveLength(7)
     cleanup()
 
     hoisted.conversations = { conversations: [], status: 'ready' }

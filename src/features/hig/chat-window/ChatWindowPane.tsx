@@ -2,7 +2,7 @@ import { storageApi } from '@/api/storage'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { groupMessagesApi } from '@/features/chat/api/groupMessages'
 import { messagesApi } from '@/features/chat/api/messages'
-import { useChatStore } from '@/features/chat/store/chatStore'
+import { type Conversation, useChatStore } from '@/features/chat/store/chatStore'
 import { useWSStore } from '@/store/wsStore'
 import { useState } from 'react'
 import { useShellFold } from '@/components/shell/useShellFold'
@@ -44,11 +44,15 @@ function makeTempUuid(): string {
  * 同一条 `storageApi.uploadFile` → `sendMessage` 链路（含秒传分支），不做乐观占位。
  * 数据 / 逻辑层与 Fluent 版完全一致。
  */
-export function ChatWindowPane() {
+export function ChatWindowPane({ provisional }: { provisional?: Conversation } = {}) {
   const { t } = useI18n()
   const toast = useUiToast()
   const fold = useShellFold()
-  const conversation = useChatStore((s) => s.selectedConversation)
+  const selected = useChatStore((s) => s.selectedConversation)
+  // 会话资料（名字、头像）还在路上时，先用 URL 解析出的临时会话：消息请求和好友 / 群列表并行。
+  // 真会话到了 id / type 不变，convKey 不变，useConversationMessages 不会重发。
+  const conversation = selected ?? provisional ?? null
+  const metaPending = !selected && provisional != null
   // 真正的连接状态在 wsStore 里；chatStore.wsConnected 全仓没人写，永远是 false
   const wsConnected = useWSStore((s) => s.connected)
   const user = useAuthStore((s) => s.user)
@@ -234,9 +238,10 @@ export function ChatWindowPane() {
   if (!conversation) {
     return (
       <UiEmptyPane title={t('chat.window.selectConversation')}>
-        <p className="hig-footnote hig-secondary">
+        {/* UiEmptyPane 的正文本身是 <p>，这里不能再套一层 <p>（React 会报嵌套） */}
+        <span className="block hig-footnote hig-secondary">
           {t('chat.window.friend')} / {t('chat.window.group')}
-        </p>
+        </span>
       </UiEmptyPane>
     )
   }
@@ -245,7 +250,7 @@ export function ChatWindowPane() {
 
   return (
     <section className="relative flex min-h-0 flex-1 flex-col" data-testid="chat-window" data-conversation={convKey}>
-      <ChatWindowHeader conversation={conversation} />
+      <ChatWindowHeader conversation={conversation} pending={metaPending} />
       <MessageList
         messages={messages}
         currentUserId={currentUserId}

@@ -10,7 +10,6 @@ import { useShellFold } from '@/components/shell/useShellFold'
 import { Alert, Button, IconButton, LiquidGlass, Menu, TabBar, Text, iconProps } from '../design'
 import { UserAvatar } from './UserAvatar'
 import { UI_ROUTES } from './routes'
-import { UiSpinner } from './panes'
 import { useUiBootstrap } from './useUiBootstrap'
 
 /** 预览版壳自己的几句文案：正式的 i18n 词表里没有对应 key，先在这里就地双语。 */
@@ -31,40 +30,187 @@ const NAV_ITEMS: readonly { key: string; to: string; icon: LucideIcon; labelKey:
   { key: 'settings', to: UI_ROUTES.settings, icon: Settings, labelKey: 'shell.nav.settings' },
 ]
 
-/** 等会话恢复时的占位：和真壳同一套壁纸 + 玻璃，只是内容换成活动指示器。 */
-export function UiBootFallback({ label }: { label?: string }) {
-  const text = useUiText()
+export interface UiBootFallbackProps {
+  /** 画不画左侧列表栏的骨架。按页面的真实结构给，不随断点变（窄屏由 CSS 藏起来）。 */
+  withList?: boolean
+  /** 内容栏画成聊天（气泡 + 输入栏）还是普通页面（一张卡片） */
+  kind?: 'chat' | 'generic'
+  /** 普通页面骨架顶上的页面标题（真文字）。首帧里有文字，读者一眼知道这是哪一页 */
+  title?: string
+  /**
+   * 直接给内容栏的真实内容。适合「加载前后长得很像」的页面——比如没选会话的聊天页，
+   * 加载前后的内容栏都是那句空态提示，那就没必要先画灰块再换字。
+   */
+  content?: ReactNode
+  /** 列表栏骨架的大标题（平板 / 手机上列表栏是整页，真列表有一行大标题） */
+  listTitle?: string
+  /**
+   * 带列表栏的页面此刻选没选会话。决定窄屏下骨架是「整页列表」还是「会话窗口」——
+   * 和真壳的断点规则一一对应（桌面三栏；平板二选一；手机二选一 + 标签栏）。
+   */
+  mode?: 'list' | 'conversation'
+  /** 选了会话时的会话类型：骨架顶栏里先把「好友 / 群聊」这行真文字画出来 */
+  conversationType?: 'friend' | 'group'
+}
+
+const RAIL_SLOTS = ['chat', 'contacts', 'ai', 'settings'] as const
+const LIST_ROWS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const
+const BUBBLES = [
+  { side: 'other', wide: true },
+  { side: 'other', wide: false },
+  { side: 'own', wide: false },
+  { side: 'other', wide: false },
+  { side: 'own', wide: true },
+] as const
+
+/**
+ * 等会话确认时的骨架。这段标记会随 HTML 一起下发（服务端就渲染它），所以断点相关的
+ * 差异全部交给 CSS 媒体查询，JS 这边只按页面结构决定画哪几块——水合时标记必须和
+ * 服务端一字不差。形状、玻璃、圆角都和真壳一致，换成真壳时不跳版。
+ */
+export function UiBootFallback({
+  withList = false,
+  kind = 'generic',
+  mode = 'list',
+  conversationType,
+  title,
+  content,
+  listTitle,
+}: UiBootFallbackProps = {}) {
+  const { t } = useI18n()
+  const rows = (keyPrefix: string) =>
+    LIST_ROWS.map((row, index) => (
+      <div key={`${keyPrefix}-${row}`} className="hig-boot-row">
+        <span className="hig-boot-avatar" />
+        <span className="hig-boot-lines">
+          <span className="hig-boot-line" style={{ width: `${54 + ((index * 29) % 30)}%` }} />
+          <span className="hig-boot-line hig-boot-line--short" />
+        </span>
+      </div>
+    ))
   return (
-    <div data-ui-boot="pending" className="hig-window">
-      <LiquidGlass as="nav" className="hig-sidebar-rail" aria-hidden="true" />
-      <main className="hig-pane">
-        <div className="hig-pane-body" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-          <UiSpinner />
-          <Text variant="subheadline" tone="secondary">
-            {label ?? text.loading}
-          </Text>
+    <div className="hig-window hig-boot" data-ui-boot="pending" data-boot-mode={mode} role="status" aria-busy="true" aria-label={t('shell.list.loading')}>
+      <LiquidGlass as="nav" className="hig-sidebar-rail hig-boot-rail" aria-hidden="true">
+        {RAIL_SLOTS.map((slot) => (
+          <span key={slot} className="hig-boot-tile" />
+        ))}
+        <span style={{ flex: 1 }} />
+        <span className="hig-boot-avatar" />
+      </LiquidGlass>
+      {/* 会话列表的骨架有两份摆法：桌面是玻璃侧栏，平板 / 手机（没选会话时）是整页。留哪份由 CSS 按断点挑 */}
+      {withList ? (
+        <div className="hig-sidebar hig-glass hig-boot-sidebar" aria-hidden="true">
+          <span className="hig-boot-search" />
+          {rows('sidebar')}
+        </div>
+      ) : null}
+      <main className="hig-pane" data-testid="ui-content-column">
+        {withList ? (
+          <div className="hig-boot-pane-list" aria-hidden="true">
+            {listTitle ? <span className="hig-boot-list-title">{listTitle}</span> : null}
+            <span className="hig-boot-search" />
+            {rows('pane')}
+          </div>
+        ) : null}
+        <div className="hig-boot-pane-main">
+          {content}
+          {content ? null : (
+            <>
+              <div className="hig-boot-toolbar" aria-hidden="true">
+                <span className="hig-boot-avatar" />
+                <span className="hig-boot-lines">
+                  {conversationType ? (
+                    <Text variant="footnote" tone="secondary">
+                      {t(conversationType === 'group' ? 'chat.window.group' : 'chat.window.friend')}
+                    </Text>
+                  ) : (
+                    <span className="hig-boot-line" style={{ width: '22%' }} />
+                  )}
+                </span>
+              </div>
+              {kind === 'chat' ? (
+                <>
+                  <div className="hig-boot-body hig-boot-body--chat">
+                    <div className="hig-boot-bubbles">
+                      {BUBBLES.map((bubble) => (
+                        <span
+                          key={`${bubble.side}-${bubble.wide ? 'w' : 'n'}`}
+                          className={`hig-boot-bubble${bubble.side === 'own' ? ' hig-boot-bubble--own' : ''}${bubble.wide ? ' hig-boot-bubble--wide' : ''}`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <span className="hig-boot-composer" aria-hidden="true" />
+                </>
+              ) : (
+                <div className="hig-boot-body">
+                  <div className="hig-boot-card">
+                    {title ? (
+                      <Text as="h1" variant="title2">
+                        {title}
+                      </Text>
+                    ) : null}
+                    <span className="hig-boot-line" style={{ width: '30%' }} aria-hidden="true" />
+                    <span className="hig-boot-line" style={{ width: '86%' }} aria-hidden="true" />
+                    <span className="hig-boot-line" style={{ width: '72%' }} aria-hidden="true" />
+                    <span className="hig-boot-line" style={{ width: '80%' }} aria-hidden="true" />
+                  </div>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </main>
+      <div className="hig-glass hig-boot-tabbar" aria-hidden="true" />
     </div>
   )
 }
 
 /** 受保护页面的统一外壳：守卫 + 导航 + 可选列表栏 + 内容栏。 */
-export function UiShell({ list, children }: { list?: ReactNode; children: ReactNode }) {
-  return (
-    <UiProtected>
-      <ShellFrame list={list}>{children}</ShellFrame>
-    </UiProtected>
+export function UiShell({
+  list,
+  children,
+  skeletonList = false,
+  bootKind = 'generic',
+  bootTitle,
+  bootContent,
+  bootListTitle,
+  bootMode = 'list',
+  bootConversationType,
+}: {
+  list?: ReactNode
+  children: ReactNode
+  /** 等会话时骨架里画不画列表栏（见 UiBootFallback 的 withList） */
+  skeletonList?: boolean
+  /** 骨架怎么画（见 UiBootFallbackProps） */
+  bootKind?: UiBootFallbackProps['kind']
+  bootTitle?: string
+  bootContent?: ReactNode
+  bootListTitle?: string
+  bootMode?: UiBootFallbackProps['mode']
+  bootConversationType?: UiBootFallbackProps['conversationType']
+}) {
+  const fallback = (
+    <UiBootFallback
+      withList={skeletonList}
+      kind={bootKind}
+      mode={bootMode}
+      conversationType={bootConversationType}
+      title={bootTitle}
+      content={bootContent}
+      listTitle={bootListTitle}
+    />
   )
+  return <UiProtected fallback={fallback}>{<ShellFrame list={list}>{children}</ShellFrame>}</UiProtected>
 }
 
 /** 只要守卫不要壳的页面用这个。 */
-export function UiProtected({ children }: { children: ReactNode }) {
+export function UiProtected({ children, fallback = <UiBootFallback /> }: { children: ReactNode; fallback?: ReactNode }) {
   const { t } = useI18n()
   return (
     <ProtectedRoute
       unauthenticatedRoute={UI_ROUTES.auth.login}
-      fallback={<UiBootFallback />}
+      fallback={fallback}
       renderError={(retry) => (
         <div className="hig-window">
           <main className="hig-pane">

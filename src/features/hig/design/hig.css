@@ -151,7 +151,7 @@
   text-rendering: optimizeLegibility;
 }
 
-.hig[data-theme='dark'] {
+:is(.hig[data-theme='dark'], html.dark .hig:not([data-theme])) {
   color-scheme: dark;
   --sys-red: #ff453a;
   --sys-orange: #ff9f0a;
@@ -259,7 +259,7 @@
   --material-regular: var(--bg);
   --material-thick: var(--bg);
 }
-.hig[data-theme='dark'][data-reduce-transparency='true'] {
+:is(.hig[data-theme='dark'], html.dark .hig:not([data-theme]))[data-reduce-transparency='true'] {
   --glass-bg: rgba(28, 28, 30, 0.98);
   --glass-clear-bg: rgba(28, 28, 30, 0.98);
   --glass-clear-label: var(--label);
@@ -669,7 +669,7 @@ textarea.hig-field {
   /* 滑块在 item 的层叠上下文里垫底，否则会盖住选中的文字 */
   z-index: -1;
 }
-.hig[data-theme='dark'] .hig-segmented-thumb {
+:is(.hig[data-theme='dark'], html.dark .hig:not([data-theme])) .hig-segmented-thumb {
   background: var(--sys-gray2);
 }
 
@@ -825,11 +825,11 @@ a.hig-row:hover {
   word-break: break-word;
   white-space: pre-wrap;
 }
-.hig[data-theme='dark'] .hig-bubble {
+:is(.hig[data-theme='dark'], html.dark .hig:not([data-theme])) .hig-bubble {
   background: var(--sys-gray5);
 }
 /* 自己的气泡在暗色下依旧是 tint 色（iMessage 的习惯），上面的暗色规则选择器更具体，这里要同级压回去 */
-.hig[data-theme='dark'] .hig-bubble[data-own='true'],
+:is(.hig[data-theme='dark'], html.dark .hig:not([data-theme])) .hig-bubble[data-own='true'],
 .hig-bubble[data-own='true'] {
   background: var(--tint);
   color: #fff;
@@ -884,22 +884,22 @@ a.hig-row:hover {
   background: radial-gradient(circle, #ffd3e2 0%, transparent 70%);
   animation-delay: -5s;
 }
-.hig[data-theme='dark'] .hig-wallpaper {
+:is(.hig[data-theme='dark'], html.dark .hig:not([data-theme])) .hig-wallpaper {
   background: linear-gradient(160deg, #0b1020 0%, #141426 50%, #1a1024 100%);
 }
-.hig[data-theme='dark'] .hig-wallpaper span {
+:is(.hig[data-theme='dark'], html.dark .hig:not([data-theme])) .hig-wallpaper span {
   opacity: 0.55;
 }
-.hig[data-theme='dark'] .hig-wallpaper span:nth-child(1) {
+:is(.hig[data-theme='dark'], html.dark .hig:not([data-theme])) .hig-wallpaper span:nth-child(1) {
   background: radial-gradient(circle, #2a5bd7 0%, transparent 70%);
 }
-.hig[data-theme='dark'] .hig-wallpaper span:nth-child(2) {
+:is(.hig[data-theme='dark'], html.dark .hig:not([data-theme])) .hig-wallpaper span:nth-child(2) {
   background: radial-gradient(circle, #6b4fd8 0%, transparent 70%);
 }
-.hig[data-theme='dark'] .hig-wallpaper span:nth-child(3) {
+:is(.hig[data-theme='dark'], html.dark .hig:not([data-theme])) .hig-wallpaper span:nth-child(3) {
   background: radial-gradient(circle, #1f8c8c 0%, transparent 70%);
 }
-.hig[data-theme='dark'] .hig-wallpaper span:nth-child(4) {
+:is(.hig[data-theme='dark'], html.dark .hig:not([data-theme])) .hig-wallpaper span:nth-child(4) {
   background: radial-gradient(circle, #b0336a 0%, transparent 70%);
 }
 @keyframes hig-wallpaper-drift {
@@ -1339,6 +1339,197 @@ a.hig-row:hover {
 .hig[data-reduce-motion='true'] .hig-tabbar {
   transition: none;
 }
+/* ════════════════════════════════════════════════════════════════
+   启动骨架（UiBootFallback、列表与消息的加载态）
+   会话还没确认、列表还没回来时，先用同一套玻璃和圆角把外壳的形状画出来，
+   内容是会呼吸的灰块。形状和真内容一致，换成真内容时不跳版。
+   ════════════════════════════════════════════════════════════════ */
+.hig-boot-rail .hig-boot-tile {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--fill-tertiary);
+}
+.hig-boot-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--fill-tertiary);
+}
+.hig-boot-sidebar,
+.hig-boot-pane-list {
+  position: relative;
+  display: none;
+  flex-direction: column;
+  width: 300px;
+  flex: none;
+  padding: 10px 10px 12px 0;
+  color: var(--glass-label);
+}
+.hig-boot-pane-list {
+  width: auto;
+  flex: 1;
+  padding: 10px 0 12px;
+}
+.hig-boot-pane-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.hig-boot-list-title {
+  margin: 2px 0 10px 16px;
+  color: var(--label);
+  font-size: var(--fs-title1);
+  font-weight: 600;
+  line-height: var(--lh-title1);
+}
+.hig-boot-search {
+  display: block;
+  height: 36px;
+  margin: 0 0 10px 10px;
+  border-radius: 11px;
+  background: var(--fill-tertiary);
+}
+.hig-boot-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 10px;
+}
+.hig-boot-lines {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+.hig-boot-line {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--fill-tertiary);
+}
+.hig-boot-line--short {
+  width: 38%;
+}
+.hig-boot-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  flex: none;
+  padding: 0 16px;
+  border-bottom: 0.5px solid var(--separator);
+}
+.hig-boot-toolbar .hig-boot-avatar {
+  width: 28px;
+  height: 28px;
+}
+.hig-boot-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: var(--sp-4) var(--layout-margin) calc(var(--sp-8) + env(safe-area-inset-bottom));
+}
+.hig-boot-bubbles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hig-boot-bubble {
+  height: 36px;
+  width: 46%;
+  border-radius: var(--r-bubble);
+  background: var(--fill-tertiary);
+}
+.hig-boot-bubble--own {
+  align-self: flex-end;
+  background: color-mix(in srgb, var(--tint) 16%, transparent);
+}
+.hig-boot-bubble--wide {
+  width: 64%;
+}
+.hig-boot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  margin-bottom: auto;
+}
+.hig-boot-card .hig-boot-line {
+  height: 14px;
+}
+.hig-boot-body--chat {
+  padding-bottom: 92px;
+}
+.hig-boot-composer {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(680px, calc(100% - 32px));
+  height: 52px;
+  border-radius: 26px;
+  background: var(--fill-tertiary);
+}
+.hig-boot-tabbar {
+  display: none;
+  position: fixed;
+  left: 50%;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 30;
+  width: min(360px, calc(100% - 24px));
+  height: 58px;
+}
+.hig-boot > * {
+  animation: hig-breathe 1.6s ease-in-out infinite alternate;
+}
+/* 断点规则和真壳（ShellFrame）一一对应：
+   ≥1024 导航 + 玻璃侧栏 + 内容；768–1023 导航 + （列表 | 内容）；<768 （列表 | 内容）+ 标签栏 */
+@media (min-width: 1024px) {
+  .hig-boot-sidebar {
+    display: flex;
+  }
+}
+@media (max-width: 1023px) {
+  .hig-boot[data-boot-mode='list'] .hig-boot-pane-list {
+    display: flex;
+  }
+  .hig-boot[data-boot-mode='list'] .hig-boot-pane-main {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .hig-boot-rail {
+    display: none;
+  }
+  .hig-boot-tabbar {
+    display: block;
+  }
+}
+@keyframes hig-breathe {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hig-boot > * {
+    animation: none;
+  }
+}
+.hig[data-reduce-motion='true'] .hig-boot > * {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hig .hig-wallpaper span,
   .hig .hig-toast,

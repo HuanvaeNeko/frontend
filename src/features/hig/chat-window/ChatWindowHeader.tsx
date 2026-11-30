@@ -18,7 +18,7 @@ import { interpolate, useChatWindowText } from './text'
  * 只是把标题、副标题、按钮换成 Apple HIG 的工具栏样式（iMessage 的会话头部）。
  * 手机折叠多一个「返回」（侧栏不显示，靠它回到列表）。
  */
-export function ChatWindowHeader({ conversation }: { conversation: Conversation }) {
+export function ChatWindowHeader({ conversation, pending = false }: { conversation: Conversation; pending?: boolean }) {
   const { t } = useI18n()
   const text = useChatWindowText()
   const router = useRouter()
@@ -66,14 +66,31 @@ export function ChatWindowHeader({ conversation }: { conversation: Conversation 
       <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
         <UserAvatar name={conversation.name} src={conversation.avatar} size={28} />
         <div className="min-w-0">
-          <span className="block hig-truncate" data-testid="chat-header-name">
-            <Text variant="title2">{conversation.name}</Text>
-          </span>
-          <span className="block hig-truncate" data-testid="chat-header-subtitle">
-            <Text variant="footnote" tone="secondary">
-              {subtitle}
-            </Text>
-          </span>
+          {pending ? (
+            // 资料还没回来：名字、副标题先占着位，宽度贴近真实标题，回来时不跳
+            <>
+              <span className="block" data-testid="chat-header-name">
+                <span className="hig-boot-line" style={{ width: 96 }} />
+              </span>
+              <span className="block hig-truncate" data-testid="chat-header-subtitle">
+                {/* 副标题按会话类型就能定（好友 / 群聊），不必等资料 */}
+                <Text variant="footnote" tone="secondary">
+                  {isGroup ? t('chat.window.group') : t('chat.window.friend')}
+                </Text>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="block hig-truncate" data-testid="chat-header-name">
+                <Text variant="title2">{conversation.name}</Text>
+              </span>
+              <span className="block hig-truncate" data-testid="chat-header-subtitle">
+                <Text variant="footnote" tone="secondary">
+                  {subtitle}
+                </Text>
+              </span>
+            </>
+          )}
         </div>
       </div>
       <ToolbarGroup>

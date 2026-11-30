@@ -46,6 +46,14 @@ interface Edges {
  * 底部叠一条 ScrollEdge：玻璃输入栏浮在列表下沿，滚过去的内容在它下面模糊淡出（HIG scroll edge）。
  * 输入栏是绝对定位盖在列表上的，所以列表底部要按 `bottomInset` 留白，最后一条消息才不会被盖住。
  */
+const LOADING_BUBBLES = [
+  { side: 'other', wide: true },
+  { side: 'other', wide: false },
+  { side: 'own', wide: false },
+  { side: 'other', wide: false },
+  { side: 'own', wide: true },
+] as const
+
 export function MessageList({
   messages,
   currentUserId,
@@ -250,13 +258,20 @@ export function MessageList({
       <ScrollEdge edge="top" />
       <ScrollEdge edge="bottom" />
       {loading && messages.length === 0 ? (
-        <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'var(--bg)' }} data-testid="messages-loading">
-          <span className="flex items-center gap-2">
-            <UiSpinner />
-            <Text variant="footnote" tone="secondary">
-              {t('chat.window.loading')}
-            </Text>
-          </span>
+        // 第一屏消息还没回来：按真实气泡的形状贴底画几条灰块，不盖住整个列表
+        <div
+          className="hig-boot-bubbles"
+          data-testid="messages-loading"
+          role="status"
+          aria-label={t('chat.window.loading')}
+          style={{ position: 'absolute', left: 0, right: 0, bottom: bottomInset, padding: '12px var(--layout-margin)' }}
+        >
+          {LOADING_BUBBLES.map((bubble) => (
+            <span
+              key={`${bubble.side}-${bubble.wide ? 'wide' : 'normal'}`}
+              className={`hig-boot-bubble${bubble.side === 'own' ? ' hig-boot-bubble--own' : ''}${bubble.wide ? ' hig-boot-bubble--wide' : ''}`}
+            />
+          ))}
         </div>
       ) : null}
       {unseenCount > 0 ? (
