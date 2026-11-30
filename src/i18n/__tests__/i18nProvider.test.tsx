@@ -18,8 +18,8 @@ function Probe({ onFirst }: { onFirst: (locale: AppLocale, text: string) => void
 }
 
 let renders: string[] = []
-const ZH = '重塑沟通体验，连接无限可能'
-const EN = 'Redefine Your Communication Experience'
+const ZH = '聊天、开会、AI 助手，在一个窗口里。'
+const EN = 'Chat, meet, and ask AI — in one window.'
 
 beforeEach(() => {
   localStorage.clear()
