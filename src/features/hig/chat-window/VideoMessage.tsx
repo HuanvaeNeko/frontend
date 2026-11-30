@@ -1,4 +1,4 @@
-import { Play } from 'lucide-react'
+import { Download, Play } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '@/i18n/I18nProvider'
 import { Glyph, IconButton, Text } from '../design'
@@ -8,13 +8,17 @@ import { useChatWindowText } from './text'
 interface VideoMessageProps {
   message: ChatMessage
   conversationType: 'friend' | 'group'
+  /** 卡片上的下载按钮（走 ChatWindowPane.handleDownload） */
+  onDownload?: () => void
+  /** 右键菜单「预览」每点一次 +1：作为开始播放的信号（地址解析完才会响应） */
+  previewToken?: number
 }
 
 /**
  * 视频消息：圆角视频块当气泡，中央一枚玻璃播放键（iMessage 的视频气泡），
- * 点播放后交给原生 controls；下方保留「打开视频」新窗口链接（逻辑同 Fluent 版）。
+ * 点播放后交给原生 controls；右上角玻璃下载键，下方「打开视频」新窗口链接（同 Fluent 版）。
  */
-export function VideoMessage({ message, conversationType }: VideoMessageProps) {
+export function VideoMessage({ message, conversationType, onDownload, previewToken = 0 }: VideoMessageProps) {
   const { t } = useI18n()
   const text = useChatWindowText()
   const [src, setSrc] = useState<string | null>(null)
@@ -39,6 +43,11 @@ export function VideoMessage({ message, conversationType }: VideoMessageProps) {
       alive = false
     }
   }, [message, conversationType])
+
+  // 右键菜单「预览」：地址已经解析好就直接播
+  useEffect(() => {
+    if (previewToken > 0 && src) videoRef.current?.play().catch(() => setPlaying(false))
+  }, [previewToken, src])
 
   if (failed) {
     return (
@@ -90,6 +99,18 @@ export function VideoMessage({ message, conversationType }: VideoMessageProps) {
             </IconButton>
           </div>
         )}
+        {onDownload ? (
+          <div className="absolute right-1.5 top-1.5">
+            <IconButton variant="glass" label={t('chat.window.download')} data-testid="video-download" onClick={onDownload}>
+              <Glyph icon={Download} />
+            </IconButton>
+          </div>
+        ) : null}
+      </div>
+      <div className="mt-1 flex items-center justify-end">
+        <a href={src} target="_blank" rel="noopener noreferrer" className="hig-caption" style={{ color: 'var(--tint)' }} data-testid="video-open">
+          {text.openVideo}
+        </a>
       </div>
     </div>
   )

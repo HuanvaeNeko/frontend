@@ -1,10 +1,10 @@
-# `/ui` 预览版：Apple HIG 与 Liquid Glass
+# 正式界面：Apple HIG 与 Liquid Glass（`/app/*`）
 
-`/ui/*` 是一套并行的界面预览：同一份业务代码（store、hook、API、i18n 都不复刻），只换外观，按 Apple Human Interface Guidelines 做，控制层全面使用 Liquid Glass。预览只为看效果，不影响现有 `/app/*`。
+2026-11-30 起登录后的全部页面（`/app/*`）都由 `src/features/hig` 渲染：同一份业务代码（store、hook、API、i18n 都不复刻），外观按 Apple Human Interface Guidelines 做，控制层全面使用 Liquid Glass。旧的 `/ui/*` 预览地址 308 到对应的正式路径（`/ui` → `/app/chat`，`/ui/ai` → `/app/ai-chat`，其余 `/ui/x` → `/app/x`）。
 
-- 入口：`/ui/chat`（未登录会跳到 `/ui/login`）
-- 已覆盖：登录 / 注册、会话列表、联系人（好友 / 群 / 申请）、聊天窗口、设置（外观 / 通知 / 账户 / 设备 / 应用 / 关于）、个人资料、AI 助手
-- 未覆盖的页面（文件、会议、机器人、小程序…）`/ui/xxx` 会给出「去旧版界面看这一页」的入口，跳到 `/app/xxx`
+- 入口：`/app/chat`（未登录会跳到 `/app/login`）
+- 覆盖：登录 / 注册、会话列表、联系人（好友 / 群 / 申请 / 好友详情 / 群管理）、聊天窗口、设置（外观 / 通知 / 账户 / 设备 / 应用 / 关于）、个人资料、AI 助手、文件、会议大厅、视频会议（含访客加入）、机器人、小程序与 OAuth 客户端、OAuth 授权页
+- 旧界面代码（`src/components/ui`、各 feature 下未被路由引用的旧组件）还在仓库里，等单独的清理 PR 删除；它们已经不在任何路由上
 
 ## 液态玻璃放在哪
 
@@ -33,13 +33,14 @@ src/features/hig/
 │   ├── Menu / Sheet / Alert / Toaster / Toolbar / ScrollEdge / TabBar
 │   └── index.ts     统一出口
 ├── framework/       壳：UiRoot、UiShell、路由常量、启动副作用、toast 封装
+├── files/ meeting/ bots/ miniapps/ oauth/   文件、会议大厅与视频会议、机器人、小程序与 OAuth 客户端、授权页
 ├── chat/            ChatPage（桌面：列表栏 + 窗口；手机：二选一）
 ├── chat-list/       会话列表栏、联系人页、加好友 / 建群 / 加群弹窗
 ├── chat-window/     聊天窗口、气泡、输入栏、图片 / 视频 / 文件消息
 ├── auth/ settings/ profile/ ai/
 ```
 
-路由文件在 `src/app/routes/ui*.tsx`，只负责把 URL 映射到页面组件。
+路由文件在 `src/app/routes/ui*.tsx`（文件名沿用预览时期），只负责把 URL 映射到页面组件；整棵 `/app` 子树挂在 `routes/ui.tsx` 这个布局下。页面的中英文文案优先走 `src/i18n`，少数页面还有组件内的文本表。
 
 ## 令牌
 
@@ -69,7 +70,7 @@ src/features/hig/
 
 ## 加载
 
-`/ui` 的首帧是服务端渲染的整棵树：壳、启动骨架、登录页都在 HTML 里，不等 JS。启动骨架按真壳的断点规则画（桌面 导航 + 玻璃侧栏 + 内容；平板 导航 + （列表 | 内容）；手机 （列表 | 内容）+ 标签栏），骨架里带真文字（页面标题、会话类型、空态提示）——灰块不算 FCP，也让读者一眼知道这是哪一页。
+`/app` 的首帧是服务端渲染的整棵树：壳、启动骨架、登录页都在 HTML 里，不等 JS。启动骨架按真壳的断点规则画（桌面 导航 + 玻璃侧栏 + 内容；平板 导航 + （列表 | 内容）；手机 （列表 | 内容）+ 标签栏），骨架里带真文字（页面标题、会话类型、空态提示）——灰块不算 FCP，也让读者一眼知道这是哪一页。
 
 启动链路上的几处并行（都在 `src/features/hig/framework` 与 `src/features/auth/api/sessionPrefetch.ts`）：
 
@@ -86,7 +87,9 @@ src/features/hig/
 | 首次内容绘制 | 940 ms（一个转圈） | ~400 ms（骨架 + 真文字） |
 | 会话列表第一行 | 1800 ms | ~1280 ms |
 | 打开会话后第一条消息 | 1980 ms | ~1350 ms |
-| `/ui/chat` 首屏传输量 | 1.23 MB | 359 KB |
+| `/app/chat`（原 `/ui/chat`）首屏传输量 | 1.23 MB | 359 KB |
+
+SSR 出来的表单（登录、注册、访客入会）在脚本水合完成前先把输入框置为 `disabled`（`useHydrated()`）：水合前敲进去的字 React 接不上，会被拉回空字符串。
 
 剩下的瓶颈是启动 JS 的体积（React + Motion、`entry.client`、`components`、`translate`、`globals.css`），要再快就得把 store / 接口客户端按路由拆包，这里没动。
 
@@ -99,7 +102,7 @@ FAKE_BACKEND_PORT=39873 bun run tests/fixtures/fake-backend.ts &
 PORT=3170 SESSION_COOKIE_SECURE=false \
 BFF_UPSTREAM_HTTP=http://127.0.0.1:39873 BFF_UPSTREAM_WS=ws://127.0.0.1:39873 \
 bun run start
-# 打开 http://localhost:3170/ui ，账号 alice / correct-horse
+# 打开 http://localhost:3170/app/chat ，账号 alice / correct-horse
 ```
 
 ## 测试
@@ -110,5 +113,7 @@ bun run start
 
 - 字体在非 Apple 平台上退到系统无衬线，字形与 SF 有差别
 - 位移透镜只有 Chromium 有，Firefox / Safari 只剩磨砂
-- 页面覆盖范围见文首；主题编辑器、隐私 / 黑名单设置没有移植
-- 启动 JS 体积是下一个瓶颈（见「加载」）；`globals.css` 整张表仍是 `/ui` 唯一的样式表
+- 旧界面代码还在仓库里（见文首），主题编辑器没有移植
+- 启动 JS 体积是下一个瓶颈（见「加载」）；`globals.css` 整张表仍在首屏样式里，旧界面删掉后才能瘦身
+- 设计系统的 `Menu` 不会向上翻开，手机标签栏「更多」菜单的向上展开是用 CSS 写死的偏移
+- 导航轨「联系人」角标只数好友申请，不含群邀请

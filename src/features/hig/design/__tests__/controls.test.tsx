@@ -143,12 +143,12 @@ describe('列表、徽标、头像', () => {
   it('导航行默认带箭头并渲染成 a；设置行用彩色方块图标', () => {
     render(
       <>
-        <Row title="通知" subtitle="声音、横幅" href="/ui/settings/notifications" />
+        <Row title="通知" subtitle="声音、横幅" href="/app/settings/notifications" />
         <Row title="外观" icon={<span>icon</span>} iconColor="#ff9500" accessory={<span>深色</span>} />
       </>,
     )
     const link = screen.getByRole('link', { name: /通知/ })
-    expect(link.getAttribute('href')).toBe('/ui/settings/notifications')
+    expect(link.getAttribute('href')).toBe('/app/settings/notifications')
     expect(link.querySelector('.hig-row-title')?.textContent).toBe('通知')
     expect(link.querySelector('.hig-row-subtitle')?.textContent).toBe('声音、横幅')
     expect(link.querySelector('[aria-hidden="true"]')).toBeTruthy()

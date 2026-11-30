@@ -40,6 +40,7 @@ interface ConversationRowProps {
 /**
  * 会话行（HIG 侧栏行）：头像（右下角未读角标）+ 名称 / 群聊标签 / 时间 + 最后一条消息预览 / 置顶标记。
  * 右键、长按、ContextMenu 键打开菜单：置顶 / 取消置顶、标记已读（无未读时禁用）。
+ * 已拉黑的好友：名字删除线、整行弱化（旧 ConversationCard 的做法）。
  */
 const ConversationRow = memo(function ConversationRow({ conversation: c, selected, labels, onSelect, onTogglePin, onMarkRead }: ConversationRowProps) {
   const { t } = useI18n()
@@ -58,12 +59,12 @@ const ConversationRow = memo(function ConversationRow({ conversation: c, selecte
           className="hig-sidebar-row"
           data-testid={`conversation-${c.id}`}
           data-selected={selected ? 'true' : undefined}
+          data-blocked={c.blacklisted ? 'true' : undefined}
           aria-current={selected ? 'true' : undefined}
           title={c.name}
           data-menu-open={open ? 'true' : undefined}
           {...triggerProps}
-          {...rowMenu(toggle)}
-          onClick={() => onSelect(c.id)}
+          {...rowMenu(toggle, () => onSelect(c.id))}
         >
           <span className="hig-chat-avatar">
             <UserAvatar name={c.name} src={c.avatarUrl} size={36} />
@@ -71,7 +72,7 @@ const ConversationRow = memo(function ConversationRow({ conversation: c, selecte
           </span>
           <span className="hig-chat-row-main">
             <span className="hig-chat-row-head">
-              <Text variant="headline" className="hig-truncate hig-chat-row-name">
+              <Text variant="headline" tone={c.blacklisted ? 'tertiary' : 'default'} className="hig-truncate hig-chat-row-name">
                 {c.name}
               </Text>
               {c.kind === 'group' ? <span className="hig-chat-tag">{t('shell.list.groupTag')}</span> : null}

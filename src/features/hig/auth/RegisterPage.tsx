@@ -4,12 +4,13 @@ import { Check, Eye, EyeOff } from 'lucide-react'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useRouter } from '@/lib/navigation'
+import { useHydrated } from '@/lib/useHydrated'
 import { PASSWORD_LIMITS } from '@/lib/passwordRules'
-import { Button, Glyph, IconButton, Text, TextField } from '../design'
+import { Button, Glyph, IconButton, TextField } from '../design'
 import { UiPaneLoading } from '../framework'
 import { UI_ROUTES } from '../framework/routes'
 import { useUiToast } from '../framework/toast'
-import { AuthActions, AuthCard, AuthField, useAuthText } from './AuthCard'
+import { AuthActions, AuthCard, AuthField } from './AuthCard'
 import { uiNextTarget } from './nextTarget'
 
 const TEXT = {
@@ -62,8 +63,9 @@ function StrengthBar({ level }: { level: 1 | 2 | 3 }) {
 
 export default function RegisterPage() {
   const { t, locale } = useI18n()
+  // SSR 出来的表单在水合完成前不接收输入：否则水合前敲进去的字会被 React 丢掉（受控值回到空）。
+  const hydrated = useHydrated()
   const text = TEXT[locale] ?? TEXT['zh-CN']
-  const authText = useAuthText()
   const toast = useUiToast()
   const router = useRouter()
   const [params] = useSearchParams()
@@ -77,6 +79,7 @@ export default function RegisterPage() {
   const [submitted, setSubmitted] = useState(false)
   const [touched, setTouched] = useState<Partial<Record<keyof RegisterFormValues, boolean>>>({})
   const [showPassword, setShowPassword] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -129,16 +132,7 @@ export default function RegisterPage() {
     <AuthCard
       wide
       description={t('auth.register.description')}
-      footer={
-        <>
-          <Text variant="callout" tone="secondary">
-            {authText.hasAccount}
-          </Text>
-          <Button variant="plain" size="small" onClick={() => router.push(UI_ROUTES.auth.login)}>
-            {t('auth.register.toLogin')}
-          </Button>
-        </>
-      }
+      alternate={{ label: t('auth.register.toLogin'), to: UI_ROUTES.auth.login }}
     >
       <form className="hig-auth-form" aria-label={t('auth.register.title')} onSubmit={handleSubmit} noValidate>
         {error ? (
@@ -155,7 +149,7 @@ export default function RegisterPage() {
             value={values.userId}
             onChange={(e) => set('userId')(e.target.value)}
             onBlur={mark('userId')}
-            disabled={busy}
+            disabled={busy || !hydrated}
           />
         </AuthField>
         <AuthField label={t('auth.register.nickname')} htmlFor="register-nickname" error={visibleError('nickname')}>
@@ -167,7 +161,7 @@ export default function RegisterPage() {
             value={values.nickname}
             onChange={(e) => set('nickname')(e.target.value)}
             onBlur={mark('nickname')}
-            disabled={busy}
+            disabled={busy || !hydrated}
           />
         </AuthField>
         <AuthField label={t('auth.register.email')} htmlFor="register-email" error={visibleError('email')}>
@@ -180,7 +174,7 @@ export default function RegisterPage() {
             value={values.email}
             onChange={(e) => set('email')(e.target.value)}
             onBlur={mark('email')}
-            disabled={busy}
+            disabled={busy || !hydrated}
           />
         </AuthField>
         <AuthField
@@ -210,7 +204,7 @@ export default function RegisterPage() {
               value={values.password}
               onChange={(e) => set('password')(e.target.value)}
               onBlur={mark('password')}
-              disabled={busy}
+              disabled={busy || !hydrated}
             />
             <IconButton label={showPassword ? t('auth.login.hidePassword') : t('auth.login.showPassword')} onClick={() => setShowPassword((v) => !v)} disabled={busy}>
               <Glyph icon={showPassword ? EyeOff : Eye} size={17} />
@@ -230,17 +224,22 @@ export default function RegisterPage() {
             ) : undefined
           }
         >
-          <TextField
-            id="register-confirm"
-            name="confirmPassword"
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="new-password"
-            placeholder={t('auth.register.confirmPasswordPlaceholder')}
-            value={values.confirmPassword}
-            onChange={(e) => set('confirmPassword')(e.target.value)}
-            onBlur={mark('confirmPassword')}
-            disabled={busy}
-          />
+          <div className="hig-auth-control">
+            <TextField
+              id="register-confirm"
+              name="confirmPassword"
+              type={showConfirm ? 'text' : 'password'}
+              autoComplete="new-password"
+              placeholder={t('auth.register.confirmPasswordPlaceholder')}
+              value={values.confirmPassword}
+              onChange={(e) => set('confirmPassword')(e.target.value)}
+              onBlur={mark('confirmPassword')}
+              disabled={busy || !hydrated}
+            />
+            <IconButton label={showConfirm ? t('auth.login.hidePassword') : t('auth.login.showPassword')} onClick={() => setShowConfirm((v) => !v)} disabled={busy}>
+              <Glyph icon={showConfirm ? EyeOff : Eye} size={17} />
+            </IconButton>
+          </div>
         </AuthField>
         <AuthField label={undefined} htmlFor="register-agree" error={visibleError('agreeTerms')}>
           <label className="hig-auth-check">

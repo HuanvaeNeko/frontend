@@ -1,20 +1,22 @@
 /**
- * 个人资料页（HIG / 系统设置风格，/ui/profile）。
+ * 个人资料页（HIG / 系统设置风格，/app/profile）。
  * 逻辑对齐 Fluent 版与 `ProfileModal.tsx`：草稿从 `profile` 派生（`draftFromProfile`），只提交有变化的字段（`pickEdits`），
  * 校验与 `profileApi.updateProfile` 的 `assertValidUpdate` 同口径（`validateDraft`）；头像走 `profileApi.uploadAvatar`。
  * 与 Fluent 版的差异：编辑改为分组卡片内行内编辑（保存按钮在有改动时才可用），头像点击弹上传面板，修改密码是 Sheet。
  */
 import { type ChangeEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { Camera, ChevronsUpDown, KeyRound } from 'lucide-react'
+import { Camera, ChevronsUpDown, Eye, EyeOff, KeyRound } from 'lucide-react'
 import { Navigate } from 'react-router'
 import { AVATAR_FILE_ACCEPT } from '@/api/storage'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { type ProfileGender, PROFILE_GENDERS, type UpdateProfileRequest, type UserProfile, profileApi } from '@/features/profile/api/profile'
 import { useProfileStore } from '@/features/profile/store/profileStore'
 import { useI18n } from '@/i18n/I18nProvider'
+import { ApiError } from '@/lib/apiEnvelope'
+import { PASSWORD_LIMITS } from '@/lib/passwordRules'
 import { AuthField } from '../auth/AuthCard'
 import { SettingsColumn, SettingsHeader } from '../settings/SettingsFrame'
-import { Button, Glyph, Menu, Row, Section, SectionHeader, Sheet, Text, TextField } from '../design'
+import { Button, Glyph, IconButton, Menu, Row, Section, SectionHeader, Sheet, Text, TextField } from '../design'
 import { UiEmptyPane, UiPaneLoading, UI_ROUTES, UiSpinner, UserAvatar } from '../framework'
 import { useUiToast } from '../framework/toast'
 import './profile.css'
@@ -171,7 +173,7 @@ export default function ProfilePage() {
   const edits = useMemo(() => pickEdits(profile, draft), [profile, draft])
   const dirty = Object.keys(edits).length > 0
 
-  // UiShell 的 bootstrap 已经拉过资料；直接打开 /ui/profile 时兜底再拉一次
+  // UiShell 的 bootstrap 已经拉过资料；直接打开 /app/profile 时兜底再拉一次
   useEffect(() => {
     if (!profile && !isLoading) void loadProfile()
   }, [profile, isLoading, loadProfile])
@@ -219,12 +221,15 @@ export default function ProfilePage() {
       setAvatarUrl(result.file_url)
       toast.success(t('profile.avatar.uploaded'))
       setAvatarOpen(false)
-      await loadProfile()
     } catch (err) {
       toast.error(t('profile.avatar.uploadFailed'), err instanceof Error ? err.message : undefined)
-    } finally {
       setUploading(false)
+      return
     }
+    setUploading(false)
+    // 上传已经成功（后端已落库、头像也已就地更新）：随后的整份资料读回只是拉齐其余字段，
+    // 失败不能被报成「上传失败」（与 profileStore.updateProfile 的 PUT/GET 分离同理）。
+    void loadProfile().catch(console.error)
   }
 
   if (!profile) {
@@ -249,6 +254,7 @@ export default function ProfilePage() {
     { label: text.userId, value: profile.user_id },
     { label: t('profile.fields.email'), value: profile.user_email },
     { label: t('profile.account.createdAt'), value: formatDate(profile.created_at) },
+    { label: t('profile.account.updatedAt'), value: formatDate(profile.updated_at) },
   ]
 
   return (
@@ -368,6 +374,8 @@ function ChangePasswordSheet({ open, onClose, text }: { open: boolean; onClose: 
   const [oldPassword, setOldPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [showNew, setShowNew] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -379,8 +387,12 @@ function ChangePasswordSheet({ open, onClose, text }: { open: boolean; onClose: 
 
   const submit = async () => {
     if (busy) return
-    if (newPassword.length < 6 || newPassword.length > 100) {
-      setError(t('profile.password.newTooShort', { min: 6 }))
+    if (newPassword.length < PASSWORD_LIMITS.newMin) {
+      setError(t('profile.password.newTooShort', { min: PASSWORD_LIMITS.newMin }))
+      return
+    }
+    if (newPassword.length > PASSWORD_LIMITS.newMax) {
+      setError(t('profile.password.newTooLong', { max: PASSWORD_LIMITS.newMax }))
       return
     }
     if (newPassword !== confirm) {
@@ -396,12 +408,21 @@ function ChangePasswordSheet({ open, onClose, text }: { open: boolean; onClose: 
       setOldPassword('')
       setNewPassword('')
       setConfirm('')
+      setShowNew(false)
+      setShowConfirm(false)
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('profile.password.changeFailedTitle'))
+      // 401 在这个端点上不是「登录态失效」，而是旧密码不对（旧版 ProfileModal 同样映射）
+      setError(err instanceof ApiError && err.status === 401 ? t('profile.password.oldIncorrect') : err instanceof Error ? err.message : t('profile.password.changeFailedTitle'))
     } finally {
       setBusy(false)
     }
   }
+
+  const revealToggle = (shown: boolean, toggle: () => void) => (
+    <IconButton label={shown ? t('auth.login.hidePassword') : t('auth.login.showPassword')} onClick={toggle} disabled={busy}>
+      <Glyph icon={shown ? EyeOff : Eye} size={17} />
+    </IconButton>
+  )
 
   return (
     <Sheet
@@ -431,11 +452,17 @@ function ChangePasswordSheet({ open, onClose, text }: { open: boolean; onClose: 
         <AuthField label={text.oldPassword} htmlFor="profile-old-password">
           <TextField id="profile-old-password" type="password" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} autoComplete="current-password" placeholder={t('profile.password.oldPlaceholder')} />
         </AuthField>
-        <AuthField label={text.newPassword} htmlFor="profile-new-password" hint={t('profile.password.tipLength', { min: 6, max: 100 })}>
-          <TextField id="profile-new-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" placeholder={t('profile.password.newPlaceholder', { min: 6 })} />
+        <AuthField label={text.newPassword} htmlFor="profile-new-password" hint={t('profile.password.tipLength', { min: PASSWORD_LIMITS.newMin, max: PASSWORD_LIMITS.newMax })}>
+          <div className="hig-auth-control">
+            <TextField id="profile-new-password" type={showNew ? 'text' : 'password'} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" placeholder={t('profile.password.newPlaceholder', { min: PASSWORD_LIMITS.newMin })} disabled={busy} />
+            {revealToggle(showNew, () => setShowNew((v) => !v))}
+          </div>
         </AuthField>
         <AuthField label={text.confirmPassword} htmlFor="profile-confirm-password" error={confirm && confirm !== newPassword ? t('profile.password.mismatch') : undefined}>
-          <TextField id="profile-confirm-password" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" placeholder={t('profile.password.confirmPlaceholder')} />
+          <div className="hig-auth-control">
+            <TextField id="profile-confirm-password" type={showConfirm ? 'text' : 'password'} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" placeholder={t('profile.password.confirmPlaceholder')} disabled={busy} />
+            {revealToggle(showConfirm, () => setShowConfirm((v) => !v))}
+          </div>
         </AuthField>
       </form>
     </Sheet>

@@ -101,7 +101,7 @@ function wsFrames(page: Page): string[] {
 // 消息图片的 alt 跟着界面语言走（chat.window.image：「图片」/ Image）；这个 spec 跑在 en-US 上
 const anyImageDecoded = (page: Page) =>
   page
-    .getByTestId('content-column')
+    .getByTestId('ui-content-column')
     .locator('img[alt="图片"], img[alt="Image"]')
     .evaluateAll((imgs) => imgs.some((img) => (img as HTMLImageElement).naturalWidth > 0))
 
@@ -113,8 +113,8 @@ test.beforeEach(async ({ request }, testInfo) => {
 
 type Check = (page: Page) => Promise<void>
 
-const content = (page: Page) => page.getByTestId('content-column')
-const list = (page: Page) => page.getByTestId('list-column')
+const content = (page: Page) => page.getByTestId('ui-content-column')
+const list = (page: Page) => page.getByTestId('ui-list-column')
 
 const ROUTES: Array<[path: string, check: Check]> = [
   ['/app/chat', async (page) => {
@@ -124,8 +124,8 @@ const ROUTES: Array<[path: string, check: Check]> = [
     const fe = list(page).getByTestId(`conversation-g-${G.frontend}`)
     await expect(fe).toContainText('前端技术交流群')
     await expect(fe).toContainText('今晚 8 点线上分享')
-    // 未读角标：整段文本恰好是「12」（toContainText 会被「12:40」这种时间误满足）
-    await expect(fe.getByText('12', { exact: true })).toBeVisible()
+    // 未读角标：HIG 的角标文字是「12 条未读」（读屏文本），只看数字部分
+    await expect(fe.locator('.hig-chat-unread')).toHaveText(/12/)
   }],
   ['/app/chat/f-bob', async (page) => {
     await expect(content(page).getByText('鲍勃').first()).toBeVisible()
@@ -136,31 +136,30 @@ const ROUTES: Array<[path: string, check: Check]> = [
     await expect(content(page).getByText(/今晚 8 点线上分享/)).toBeVisible()
   }],
   ['/app/contacts', async (page) => {
-    await expect(list(page).getByTestId('contact-f-carol')).toContainText('卡卡（大学室友）')
-    await expect(list(page).getByTestId('contact-f-erin')).toContainText('艾琳')
-    await expect(list(page).getByTestId('contact-f-heidi')).toContainText('@heidi')
+    await expect(content(page).getByTestId('friend-carol')).toContainText('卡卡（大学室友）')
+    await expect(content(page).getByTestId('friend-erin')).toContainText('艾琳')
+    await expect(content(page).getByTestId('friend-heidi')).toContainText('@heidi')
   }],
   ['/app/contacts/friends/bob', async (page) => {
     await expect(content(page).getByRole('heading', { name: '鲍勃' })).toBeVisible()
-    await expect(content(page).getByText('代码写累了就去跑步 🏃')).toBeVisible()
+    await expect(content(page).getByText('代码写累了就去跑步 🏃').first()).toBeVisible()
   }],
   [`/app/contacts/groups/${G.hiking}`, async (page) => {
     await expect(content(page).getByText('周末徒步小分队 🥾').first()).toBeVisible()
-    await expect(content(page).getByText('每周六早上 8 点集合，路线见群公告～ 小雨照常，大雨改期')).toBeVisible()
+    await expect(content(page).getByText('每周六早上 8 点集合，路线见群公告～ 小雨照常，大雨改期').first()).toBeVisible()
   }],
+  // 文件 / 资料 / 机器人 / 小程序都是整页，不再是弹窗
   ['/app/files', async (page) => {
-    const dialog = page.getByRole('dialog', { name: /我的文件|My files/ })
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('会议纪要-0926.txt')).toBeVisible()
-    await expect(dialog.getByText('西湖夜跑.mp4')).toBeVisible()
+    await expect(page.getByRole('heading', { name: /我的文件|My files/ })).toBeVisible()
+    await expect(content(page).getByText('会议纪要-0926.txt')).toBeVisible()
+    await expect(content(page).getByText('西湖夜跑.mp4')).toBeVisible()
   }],
   ['/app/profile', async (page) => {
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText('爱丽丝').first()).toBeVisible()
-    await expect(dialog.getByText('今天也要元气满满 ☀️')).toBeVisible()
+    await expect(content(page).getByText('爱丽丝').first()).toBeVisible()
+    await expect(content(page).getByText('今天也要元气满满 ☀️')).toBeVisible()
   }],
   ['/app/settings/appearance', async (page) => {
-    await expect(content(page).getByText(/主题配色|Color scheme/).first()).toBeVisible()
+    await expect(content(page).getByText(/^主题$|^Theme$/).first()).toBeVisible()
   }],
   ['/app/settings/notifications', async (page) => {
     await expect(content(page).getByText(/提示音|Sounds/).first()).toBeVisible()
@@ -182,14 +181,12 @@ const ROUTES: Array<[path: string, check: Check]> = [
     await expect(content(page).getByText(/版本|Version/).first()).toBeVisible()
   }],
   ['/app/bots', async (page) => {
-    const dialog = page.getByRole('dialog', { name: /机器人|Bots/ })
-    await expect(dialog.getByText('天气小助手')).toBeVisible()
-    await expect(dialog.getByText('@weather_helper')).toBeVisible()
+    await expect(content(page).getByText('天气小助手')).toBeVisible()
+    await expect(content(page).getByText('@weather_helper')).toBeVisible()
   }],
   ['/app/miniapps', async (page) => {
-    const dialog = page.getByRole('dialog', { name: /小程序|Mini apps/ })
-    await expect(dialog.getByText('记账本')).toBeVisible()
-    await expect(dialog.getByRole('button', { name: /打开|Open/ }).first()).toBeVisible()
+    await expect(content(page).getByText('记账本')).toBeVisible()
+    await expect(content(page).getByRole('button', { name: /打开|Open/ }).first()).toBeVisible()
   }],
   ['/app/meeting', async (page) => {
     await expect(page.getByText(/创建房间|Create room/).first()).toBeVisible()
@@ -226,11 +223,11 @@ test.describe('假后端世界：alice 走遍每个壳路由', () => {
     const watcher = watch(page, new URL(baseURL as string).origin)
     await login(page, 'alice')
     await page.goto('/app/contacts?tab=requests')
-    await expect(list(page).getByText('你好，我是弗兰克，我们在读书会见过～', { exact: false })).toBeVisible()
-    await list(page).getByRole('button', { name: /同意|Approve/ }).first().click()
-    await expect(list(page).getByText('你好，我是弗兰克，我们在读书会见过～', { exact: false })).toHaveCount(0)
-    await list(page).getByRole('button', { name: /^好友$|^Friends$/ }).click()
-    await expect(list(page).getByTestId('contact-f-frank')).toContainText('弗兰克')
+    await expect(content(page).getByText('你好，我是弗兰克，我们在读书会见过～', { exact: false })).toBeVisible()
+    await content(page).getByRole('button', { name: /同意|Approve/ }).first().click()
+    await expect(content(page).getByText('你好，我是弗兰克，我们在读书会见过～', { exact: false })).toHaveCount(0)
+    await content(page).getByRole('radio', { name: /^好友$|^Friends$/ }).click()
+    await expect(content(page).getByTestId('friend-frank')).toContainText('弗兰克')
     await page.waitForLoadState('networkidle')
     await watcher.settle()
     expect(watcher.problems, watcher.problems.join('\n')).toEqual([])
@@ -258,7 +255,7 @@ test.describe('实时链路（WebSocket）', () => {
     })
 
     const text = `bob 从浏览器发来的实时消息 ${Date.now()}`
-    const editor = content(bob).getByPlaceholder(/输入消息|Type message/)
+    const editor = content(bob).getByPlaceholder(/输入消息|Type a message/)
     await editor.fill(text)
     // 用 Enter 发送（输入框占位符写明的操作）。不点发送按钮：一次性填入整段文字后按钮仍是 disabled——
     // ChatInput 用 editorRef.isEmpty() 读的是上一次渲染的值（报告里记为前端缺陷），且按钮的
@@ -352,7 +349,8 @@ test.describe('审计修复的回归（原 test.fail 记录的已知缺陷）', 
     await page.goto('/app/chat/f-bob')
     await expect(content(page).getByText('晚上一起吃饭吗？🍜')).toBeVisible()
     await waitForSocket(request, 'alice')
-    await expect(page.getByTestId('badge-contacts')).toHaveText('1')
+    const contactsBadge = page.getByTestId('ui-rail').getByTestId('badge-contacts')
+    await expect(contactsBadge).toHaveText(/^1\b/)
     const res = await request.post(`${FAKE}/__test/friend-request`, { data: { from: 'judy', to: 'alice', message: '我是朱迪，前端群里见过' } })
     expect(res.ok()).toBeTruthy()
     // 前置条件：friend_request 通知帧确实到了浏览器
@@ -362,6 +360,6 @@ test.describe('审计修复的回归（原 test.fail 记录的已知缺陷）', 
         timeout: 10_000,
       })
       .toBe(true)
-    await expect(page.getByTestId('badge-contacts')).toHaveText('2', { timeout: 8_000 })
+    await expect(contactsBadge).toHaveText(/^2\b/, { timeout: 8_000 })
   })
 })

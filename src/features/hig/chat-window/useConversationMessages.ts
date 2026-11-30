@@ -15,6 +15,8 @@ export interface ConversationMessages {
   loading: boolean
   /** 向上翻页中 */
   loadingMore: boolean
+  /** 首屏拉取失败的提示（null = 没失败）；列表据此显示内联重试而不是空态 */
+  error: string | null
   hasMore: boolean
   /** `type:id`，切换会话时列表据此重置滚动状态 */
   convKey: string | null
@@ -40,6 +42,7 @@ export function useConversationMessages(conversation: Conversation | null): Conv
   const [loading, setLoading] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [hasMore, setHasMore] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const convKey = conversation ? `${conversation.type}:${conversation.id}` : null
   // 回调里一律读 ref：selectedConversation 的对象引用会变，但 key 不变时不该重拉
   const conversationRef = useRef(conversation)
@@ -57,6 +60,7 @@ export function useConversationMessages(conversation: Conversation | null): Conv
     // 不用 `loading` 早退：它可能是上一个会话还在途的那次加载，挡掉的是当前会话
     const seq = ++loadSeqRef.current
     setLoading(true)
+    setError(null)
     try {
       const response =
         target.type === 'friend' ? await messagesApi.getMessages(target.id, undefined, PAGE_SIZE) : await groupMessagesApi.getMessages(target.id, undefined, PAGE_SIZE)
@@ -66,6 +70,8 @@ export function useConversationMessages(conversation: Conversation | null): Conv
     } catch (error) {
       if (seq !== loadSeqRef.current) return
       console.error('Failed to load messages:', error)
+      // 只弹 toast 的话列表会落到「暂无消息」，所以把失败原因也存下来给列表内联重试用
+      setError(error instanceof Error ? error.message : tRef.current('chat.window.loadFailed'))
       toastRef.current.error(tRef.current('chat.window.error'), tRef.current('chat.window.loadFailed'))
     } finally {
       if (seq === loadSeqRef.current) setLoading(false)
@@ -77,6 +83,7 @@ export function useConversationMessages(conversation: Conversation | null): Conv
     const target = conversationRef.current
     setMessages([])
     setHasMore(true)
+    setError(null)
     if (!target) {
       loadSeqRef.current++
       setActiveChat(null, null)
@@ -117,5 +124,5 @@ export function useConversationMessages(conversation: Conversation | null): Conv
     }
   }, [loading, loadingMore, hasMore, prependMessages])
 
-  return { messages, loading, loadingMore, hasMore, convKey, loadMore, reload: loadMessages }
+  return { messages, loading, loadingMore, hasMore, error, convKey, loadMore, reload: loadMessages }
 }

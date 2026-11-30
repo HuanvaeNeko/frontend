@@ -142,8 +142,9 @@ for (const device of matrix) {
           const targetUrl = withCacheBust(pageCase.path, cacheKey)
           let { response, metrics } = await navigateAndWait(page, targetUrl)
 
-          // Recover from transient chunk-load failures once.
-          if (runtimeErrors.some((msg) => msg.includes('Failed to load chunk'))) {
+          // Recover from transient chunk-load failures once. 后半段是 dev 服务器被并发压到时
+          // 按需转译的入口模块偶发取不到（生产构建是静态文件，不会有这个错）。
+          if (runtimeErrors.some((msg) => msg.includes('Failed to load chunk') || msg.includes('Failed to fetch dynamically imported module'))) {
             runtimeErrors.length = 0
             await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {})
             await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})

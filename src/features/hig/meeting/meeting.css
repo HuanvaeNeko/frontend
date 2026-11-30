@@ -1,0 +1,610 @@
+/*
+ * 会议大厅（HIG）：大标题 + 说明，两颗大按钮（创建 / 加入），下面是 2×2 的特性分组卡片。
+ * 宽屏两列、手机一列；Sheet 里的表单复用 AuthField 的标签 / 报错样式。
+ */
+.hig-meeting {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.hig-meeting-header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 14px var(--layout-margin) 6px;
+}
+.hig-meeting-header .hig-title1 {
+  font-size: 28px;
+  line-height: 32px;
+}
+
+.hig-meeting-column {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  padding-bottom: var(--sp-6);
+}
+
+.hig-meeting-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.hig-meeting-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.hig-meeting-action .hig-btn {
+  width: 100%;
+}
+
+.hig-meeting-features {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+  align-items: start;
+}
+
+.hig-meeting-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* Sheet 里的分组标题去掉左右内边距，右侧带当前人数 */
+.hig-meeting-form .hig-section-header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0 0;
+}
+.hig-meeting-count {
+  margin-left: auto;
+  font-size: var(--fs-footnote);
+  line-height: var(--lh-footnote);
+  font-weight: 400;
+  color: var(--label-tertiary);
+}
+
+@media (max-width: 767px) {
+  .hig-meeting-actions,
+  .hig-meeting-features {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   视频会议（VideoMeetingPage / GuestJoinLobby）
+   画面永远是黑底，所以这里的玻璃一律 variant="clear"，按钮用
+   hig-vm-ctl 把玻璃按钮的填充改成白色半透明，保证在媒体上可读。
+   ═══════════════════════════════════════════════════════════════ */
+.hig-vm {
+  --vm-fill: rgba(255, 255, 255, 0.14);
+  --vm-fill-hover: rgba(255, 255, 255, 0.26);
+  --vm-off: rgba(255, 69, 58, 0.34);
+  --vm-label: #fff;
+  background: #000;
+  color: var(--vm-label);
+}
+.hig-vm-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.hig-vm-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 状态页：出错 / 连接中（UiEmptyPane 式居中） ---------- */
+.hig-vm-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: var(--sp-6);
+  text-align: center;
+  background: var(--bg-grouped);
+  color: var(--label);
+}
+.hig-vm-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--sp-1);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--sys-red) 14%, transparent);
+  color: var(--sys-red);
+}
+.hig-vm-state-icon[data-tone='red'] {
+  color: var(--sys-red);
+}
+.hig-vm-state .hig-btn {
+  margin-top: var(--sp-2);
+}
+.hig-vm-spinner {
+  width: 32px;
+  height: 32px;
+  margin-bottom: var(--sp-1);
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--tint) 18%, transparent);
+  border-top-color: var(--tint);
+  animation: hig-spin 0.8s linear infinite;
+}
+
+/* ---------- 顶栏：两枚 clear 玻璃药丸 ---------- */
+.hig-vm-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  height: 56px;
+  padding: 0 var(--sp-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.hig-vm-header-compact {
+  height: 48px;
+}
+.hig-vm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 48px;
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  pointer-events: auto;
+}
+.hig-vm-room {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--sp-3) 0 var(--sp-1);
+  white-space: nowrap;
+}
+.hig-vm .hig-vm-room-inline {
+  display: inline-flex;
+}
+@media (min-width: 640px) {
+  .hig-vm .hig-vm-room {
+    display: inline-flex;
+  }
+}
+.hig-vm .hig-vm-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  box-shadow: none;
+  animation: hig-vm-pulse 2s ease-in-out infinite;
+}
+
+/* 控制按钮：在 clear 玻璃里改成白色半透明填充 */
+.hig-vm-ctl {
+  position: relative;
+}
+.hig-vm .hig-vm-ctl[data-variant='glass'] {
+  background: var(--vm-fill);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  color: var(--vm-label);
+}
+.hig-vm .hig-vm-ctl[data-variant='glass']:hover {
+  background: var(--vm-fill-hover);
+  color: var(--vm-label);
+}
+.hig-vm .hig-vm-ctl[data-variant='glass']:active {
+  background: rgba(255, 255, 255, 0.34);
+}
+.hig-vm .hig-vm-ctl.hig-vm-ctl-ok[data-variant='glass'] {
+  color: var(--sys-mint);
+}
+.hig-vm .hig-vm-ctl[data-off='true'],
+.hig-vm .hig-vm-ctl[data-off='true']:hover {
+  background: var(--vm-off);
+  color: var(--vm-label);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.hig-vm .hig-vm-ctl[data-active='true'],
+.hig-vm .hig-vm-ctl[data-active='true']:hover {
+  background: color-mix(in srgb, var(--tint) 70%, transparent);
+  color: #fff;
+}
+.hig-vm-count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--r-capsule);
+  background: var(--tint);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+.hig-vm .hig-vm-desktop-only {
+  display: none;
+}
+.hig-vm .hig-vm-mobile-only {
+  display: inline-flex;
+}
+@media (min-width: 640px) {
+  .hig-vm .hig-vm-desktop-only {
+    display: inline-flex;
+  }
+  .hig-vm .hig-vm-mobile-only {
+    display: none;
+  }
+}
+
+/* ---------- 底部控制栏 ---------- */
+.hig-vm-footer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  padding: var(--sp-6) var(--sp-3);
+  pointer-events: none;
+}
+.hig-vm-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  height: 64px;
+  padding: 0 var(--sp-3);
+  pointer-events: auto;
+}
+.hig-vm .hig-vm-bar .hig-vm-leave {
+  --tint: var(--sys-red);
+  width: 52px;
+  height: 52px;
+  margin: 0 var(--sp-1);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--sys-red) 35%, transparent);
+}
+
+/* ---------- 视频瓦片 ---------- */
+.hig-vm-tile {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+  background: #1c1f24;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  transition: box-shadow 0.2s;
+}
+.hig-vm-tile[data-active='true'] {
+  box-shadow: inset 0 0 0 2px var(--tint);
+}
+.hig-vm-tile[data-speaking='true'] {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--tint) 55%, transparent),
+    0 0 0 0 color-mix(in srgb, var(--tint) 30%, transparent);
+  animation: hig-vm-speaking 2s ease-in-out infinite;
+}
+.hig-vm-tile-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hig-vm-tile-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  width: 100%;
+  height: 100%;
+  background: #262a31;
+  color: rgba(255, 255, 255, 0.7);
+}
+.hig-vm-tile-initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--vm-fill);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 24px;
+  font-weight: 600;
+}
+.hig-vm-tile-overlay {
+  position: absolute;
+  left: var(--sp-3);
+  right: var(--sp-3);
+  bottom: var(--sp-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.hig-vm-tile-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 70%;
+  padding: 3px var(--sp-2);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+}
+.hig-vm-tile-label .hig-vm-truncate {
+  max-width: 120px;
+}
+.hig-vm-tile-signals {
+  display: inline-flex;
+  gap: 6px;
+}
+.hig-vm-signal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--vm-fill);
+  color: #fff;
+}
+.hig-vm-signal[data-off='true'] {
+  background: var(--vm-off);
+}
+
+/* ---------- 参与者侧栏 ---------- */
+.hig-vm-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  padding: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.4);
+  -webkit-backdrop-filter: blur(1px);
+  backdrop-filter: blur(1px);
+  cursor: default;
+}
+.hig-vm-aside {
+  overflow: hidden;
+  color: #fff;
+}
+/* clear 玻璃压在明亮视频上：侧栏里的文字统一用白色保证可读 */
+.hig-vm-aside :is(.hig-body, .hig-headline, .hig-callout) {
+  color: #fff;
+}
+.hig-vm-aside-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  width: min(80vw, 300px);
+}
+.hig-vm-aside-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  height: min(70dvh, 520px);
+  border-radius: 22px 22px 0 0;
+}
+.hig-vm-aside-inline {
+  flex-shrink: 0;
+  height: 100%;
+}
+.hig-vm-aside-glass {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+.hig-vm-aside-inline .hig-vm-aside-glass {
+  /* 桌面内联侧栏：从顶栏药丸下方开始，不与顶栏/底部控制栏重叠 */
+  width: calc(100% - 8px);
+  height: calc(100% - 8px - 64px);
+  margin: 64px 8px 8px 0;
+}
+/* 深色玻璃上的「房主」中性色标签：换成白色半透明，保证对比度 */
+.hig-vm-aside .hig-badge[data-variant='neutral'] {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.hig-vm-aside-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-3);
+}
+.hig-vm-aside-drawer .hig-vm-aside-scroll,
+.hig-vm-aside-inline .hig-vm-aside-scroll {
+  padding: var(--sp-4);
+}
+.hig-vm-drawer-handle-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--sp-3);
+}
+.hig-vm-drawer-handle {
+  width: 36px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.35);
+}
+.hig-vm-aside-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--sp-4);
+  color: #fff;
+}
+.hig-vm-participants {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hig-vm-participant {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 48px;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: 14px;
+}
+.hig-vm-participant[data-speaking='true'] {
+  background: rgba(255, 255, 255, 0.1);
+}
+.hig-vm-participant-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #fff;
+}
+.hig-vm-tags {
+  display: inline-flex;
+  gap: 4px;
+}
+.hig-vm .hig-vm-speaking-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: none;
+  animation: hig-vm-pulse 1.2s ease-in-out infinite;
+}
+
+/* ---------- 弹层：共享设置 / 权限指引 ---------- */
+.hig-vm-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.hig-vm-sheet-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--sys-orange);
+}
+.hig-vm-steps {
+  display: flex;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-radius: var(--r-field);
+  background: var(--fill-secondary);
+  color: var(--label);
+}
+.hig-vm-steps > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--sys-orange);
+}
+.hig-vm-steps-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.hig-vm-steps-list {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-callout);
+  line-height: var(--lh-callout);
+  color: var(--label-secondary);
+}
+.hig-vm-steps code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--fill-tertiary);
+  font-size: 0.92em;
+}
+
+/* ---------- 访客大厅 ---------- */
+.hig-vm-lobby {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4);
+}
+.hig-vm-lobby-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  width: min(380px, 100%);
+  padding: var(--sp-6) var(--sp-5);
+  text-align: center;
+}
+.hig-vm-lobby-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  width: 100%;
+  margin-top: var(--sp-2);
+  text-align: left;
+}
+.hig-vm-lobby-form .hig-btn {
+  width: 100%;
+}
+.hig-vm-lobby-link {
+  margin-top: var(--sp-2);
+  color: var(--tint);
+  font-size: var(--fs-callout);
+  line-height: var(--lh-callout);
+  text-decoration: none;
+}
+.hig-vm-lobby-link:hover {
+  text-decoration: underline;
+}
+
+@keyframes hig-vm-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes hig-vm-speaking {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--tint) 55%, transparent),
+      0 0 0 0 color-mix(in srgb, var(--tint) 30%, transparent);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--tint) 55%, transparent),
+      0 0 0 6px color-mix(in srgb, var(--tint) 0%, transparent);
+  }
+}

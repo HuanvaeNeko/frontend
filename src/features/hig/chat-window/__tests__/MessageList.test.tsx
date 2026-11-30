@@ -190,15 +190,41 @@ describe('MessageList 滚动与新消息', () => {
     expect(container.scrollTop).toBe(2000)
   })
 
-  it('拖入文件时显示覆盖层，松手后把文件交给 onSendFiles', () => {
-    const onSendFiles = vi.fn()
-    const { container } = renderList([makeMessage({ message_uuid: 'm1' })], { onSendFiles })
-    fireEvent.dragEnter(container)
-    expect(screen.getByTestId('file-drop-overlay')).toBeInTheDocument()
-    const file = new File(['hello'], 'a.txt', { type: 'text/plain' })
-    fireEvent.drop(container, { dataTransfer: { files: [file] } })
-    expect(onSendFiles).toHaveBeenCalledWith([file])
-    expect(screen.queryByTestId('file-drop-overlay')).toBeNull()
+  it('橡皮筋把 scrollTop 拉成负数也算到顶，触发加载更早的消息', () => {
+    const onLoadMore = vi.fn()
+    const { container } = renderList([makeMessage({ message_uuid: 'm1' })], { hasMore: true, onLoadMore })
+    installScrollMetrics(container)
+    Object.defineProperty(container, 'scrollTop', { value: -24, configurable: true, writable: true })
+    fireEvent.scroll(container)
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+  })
+
+  it('视频 loadedmetadata 把内容撑高时，贴底的话补一次跟随；上翻中则不动', () => {
+    const { container } = renderList([makeMessage({ message_uuid: 'm1' })])
+    const metrics = installScrollMetrics(container)
+    metrics.scrollTo(1500)
+    metrics.values.scrollHeight = 2400
+    fireEvent(container, new Event('loadedmetadata'))
+    expect(container.scrollTop).toBe(2400)
+
+    // 用户往上翻后，视频加载完不该把视口拽回底部
+    metrics.scrollTo(300)
+    metrics.values.scrollHeight = 3000
+    fireEvent(container, new Event('loadedmetadata'))
+    expect(container.scrollTop).toBe(300)
+  })
+
+  it('首屏加载失败时显示内联的重试，而不是空态；点重试调用 onRetryLoad', () => {
+    const onRetryLoad = vi.fn()
+    const { rerender } = renderList([], { error: 'boom' })
+    expect(screen.queryByTestId('empty-messages')).not.toBeInTheDocument()
+    const errorPane = screen.getByTestId('messages-error')
+    expect(errorPane).toHaveTextContent('shell.list.loadFailed')
+    expect(errorPane).toHaveTextContent('boom')
+
+    rerenderHig(rerender, [], { error: 'boom', onRetryLoad })
+    fireEvent.click(screen.getByRole('button', { name: 'shell.list.retry' }))
+    expect(onRetryLoad).toHaveBeenCalledTimes(1)
   })
 })
 

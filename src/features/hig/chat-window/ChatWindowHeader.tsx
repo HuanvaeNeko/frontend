@@ -9,6 +9,7 @@ import { useI18n } from '@/i18n/I18nProvider'
 import { useRouter } from '@/lib/navigation'
 import { contactFriendPath, contactGroupPath, ROUTES } from '@/lib/routes'
 import { Glyph, IconButton, Menu, Text, Toolbar, ToolbarGroup } from '../design'
+import { UI_ROUTES } from '../framework/routes'
 import { UserAvatar } from '../framework/UserAvatar'
 import { interpolate, useChatWindowText } from './text'
 
@@ -16,7 +17,8 @@ import { interpolate, useChatWindowText } from './text'
  * 聊天窗工具栏（52px，实底，不做玻璃——它坐在不透明的内容面板上）。
  * 逻辑照搬 Fluent 版 ChatWindowHeader：在线状态 / 群人数 / 跳转全部不变，
  * 只是把标题、副标题、按钮换成 Apple HIG 的工具栏样式（iMessage 的会话头部）。
- * 手机折叠多一个「返回」（侧栏不显示，靠它回到列表）。
+ * 手机折叠多一个「返回」：直接去列表页（`/app/chat`）而不是 history.back()——从通知、刷新、外链
+ * 直达会话时历史里没有列表页，back 会退出应用；回退永远落在列表上，可预期。
  */
 export function ChatWindowHeader({ conversation, pending = false }: { conversation: Conversation; pending?: boolean }) {
   const { t } = useI18n()
@@ -59,7 +61,7 @@ export function ChatWindowHeader({ conversation, pending = false }: { conversati
   return (
     <Toolbar className="relative z-10 shrink-0 border-b border-[var(--separator)]" data-testid="chat-header">
       {fold === 'phone' ? (
-        <IconButton variant="glass" label={text.back} data-testid="chat-header-back" onClick={() => router.back()}>
+        <IconButton variant="glass" label={text.back} data-testid="chat-header-back" onClick={() => router.push(UI_ROUTES.chat)}>
           <Glyph icon={ChevronLeft} />
         </IconButton>
       ) : null}
@@ -104,10 +106,13 @@ export function ChatWindowHeader({ conversation, pending = false }: { conversati
           align="end"
           items={[
             { id: 'profile', label: text.viewProfile },
+            // 群管理页（成员 / 公告 / 入群策略）只有群才有；好友会话不出这一项
+            ...(isGroup ? [{ id: 'manage', label: t('chat.window.groupManage') }] : []),
             { id: 'call', label: text.call },
           ]}
           onSelect={(id) => {
             if (id === 'profile') router.push(profileHref)
+            if (id === 'manage') router.push(contactGroupPath(conversation.id))
             if (id === 'call') startCall()
           }}
         >

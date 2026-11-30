@@ -4,11 +4,13 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { usePathname } from '@/lib/navigation'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { useSettingsStore } from '@/features/settings/store/settingsStore'
+import { profileApi } from '@/features/profile/api/profile'
+import { useFriendsStore } from '@/features/chat/store/friendsStore'
 import { stubViewport } from '@/components/shell/__tests__/viewportStub'
 import SettingsPage from '../SettingsPage'
 
 /**
- * /ui/settings/:section（HIG 版）：左侧分类栏在 SETTINGS_SECTIONS 之间导航（uiSettingsPath），
+ * /app/settings/:section（HIG 版）：左侧分类栏在 SETTINGS_SECTIONS 之间导航（uiSettingsPath），
  * 右侧分组卡片里的开关/分段控件直接写回 settingsStore；手机折叠时分类收进标题右侧的菜单。
  */
 
@@ -24,7 +26,7 @@ const renderSettings = (section: string) => {
   const router = createMemoryRouter(
     [
       {
-        path: '/ui/settings/:section',
+        path: '/app/settings/:section',
         element: (
           <>
             <PathProbe />
@@ -32,10 +34,10 @@ const renderSettings = (section: string) => {
           </>
         ),
       },
-      { path: '/ui/profile', element: <PathProbe /> },
-      { path: '/ui/login', element: <PathProbe /> },
+      { path: '/app/profile', element: <PathProbe /> },
+      { path: '/app/login', element: <PathProbe /> },
     ],
-    { initialEntries: [`/ui/settings/${section}`] },
+    { initialEntries: [`/app/settings/${section}`] },
   )
   render(<RouterProvider router={router} />)
   return router
@@ -45,6 +47,10 @@ beforeEach(() => {
   localStorage.clear()
   stubViewport(1280)
   useSettingsStore.getState().resetSettings()
+  // 账户页的隐私子分区会在资料里没有隐私字段时补拉一次 profile：别打真网络
+  vi.spyOn(profileApi, 'getProfile').mockRejectedValue(new Error('offline'))
+  // 黑名单子分区在没加载过时会拉一次，同样别打真网络
+  useFriendsStore.setState({ blacklist: [], blacklistLoaded: true })
   useAuthStore.setState({ user: { user_id: 'alice', nickname: 'Alice' }, isAuthenticated: true, isRestoring: false, error: null, signedOutByUser: false })
 })
 
@@ -57,10 +63,19 @@ describe('SettingsPage', () => {
   it('渲染五个分区，当前分区在分类栏里被选中', () => {
     renderSettings('appearance')
     const nav = screen.getByRole('navigation', { name: '设置' })
-    for (const label of ['外观', '通知与提醒', '账户与安全', '授权与应用', '关于']) {
-      expect(within(nav).getByRole('button', { name: label })).toBeInTheDocument()
+    // 分类是真链接（能右键新标签打开），不是 button
+    for (const [label, href] of [
+      ['外观', '/app/settings/appearance'],
+      ['通知与提醒', '/app/settings/notifications'],
+      ['账户与安全', '/app/settings/account'],
+      ['授权与应用', '/app/settings/apps'],
+      ['关于', '/app/settings/about'],
+    ] as const) {
+      const link = within(nav).getByRole('link', { name: label })
+      expect(link).toBeInTheDocument()
+      expect(link).toHaveAttribute('href', href)
     }
-    expect(within(nav).getByRole('button', { name: '外观' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: '外观' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { level: 1, name: '外观' })).toBeInTheDocument()
     expect(screen.getByTestId('ui-settings-section')).toBeInTheDocument()
   })
@@ -68,9 +83,9 @@ describe('SettingsPage', () => {
   it('点击其他分区会导航到对应的 uiSettingsPath', async () => {
     const router = renderSettings('appearance')
 
-    await fireEvent.click(screen.getByRole('button', { name: '通知与提醒' }))
+    await fireEvent.click(screen.getByRole('link', { name: '通知与提醒' }))
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/ui/settings/notifications'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/settings/notifications'))
   })
 
   it('手机折叠时不画分类栏，分类在标题右侧的菜单里', async () => {
@@ -125,8 +140,30 @@ describe('SettingsPage', () => {
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1))
   })
 
+  it('外观页没有「粒子背景」开关（/app 下已没有粒子背景）', () => {
+    renderSettings('appearance')
+    expect(screen.queryByText(/粒子/)).not.toBeInTheDocument()
+    expect(useSettingsStore.getState().particleBackground).toBe(true)
+  })
+
   it('关于页显示版本号', () => {
     renderSettings('about')
     expect(screen.getByTestId('ui-settings-section')).toHaveTextContent('版本')
+  })
+
+  it('关于页只有版本 / 构建时间 / 下载，没有预览版与旧版入口', () => {
+    renderSettings('about')
+    const main = screen.getByTestId('ui-settings-section')
+    expect(main).toHaveTextContent('下载')
+    expect(main).not.toHaveTextContent(/预览/)
+    expect(main).not.toHaveTextContent(/旧版/)
+    expect(screen.queryByRole('button', { name: /旧版/ })).not.toBeInTheDocument()
+  })
+
+  it('账户页能到达隐私与黑名单子分区（手机端没有列表栏）', () => {
+    stubViewport(390)
+    renderSettings('account')
+    expect(screen.getByText('隐私', { selector: '.hig-section-header' })).toBeInTheDocument()
+    expect(screen.getByText('黑名单', { selector: '.hig-section-header' })).toBeInTheDocument()
   })
 })

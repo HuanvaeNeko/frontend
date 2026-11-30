@@ -1,9 +1,10 @@
 /**
- * 账户与安全（HIG）：资料摘要 / 登录设备（可移除，当前设备移除即退出）/ 修改密码入口 / 退出登录。
- * 设备数据与逻辑对齐旧版 AccountSection：`authApi.getDevices/revokeDevice`，
- * `is_current` 必须是 boolean，否则按响应形状异常处理。确认框用 useConfirm（Alert）。
+ * 账户与安全（HIG）：资料摘要 / 登录设备（可移除，当前设备移除即退出）/ 隐私 / 黑名单 / 修改密码入口 / 退出登录。
+ * 设备数据与逻辑对齐旧版 DevicesPage：`authApi.getDevices/revokeDevice`，`is_current` 必须是 boolean，
+ * 否则按响应形状异常处理。手机端没有设置侧栏，隐私与黑名单作为子分区放在这里，保证可达。
+ * 确认框用 useConfirm（Alert）。
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { KeyRound, Laptop, LogOut, Monitor, Smartphone } from 'lucide-react'
 import { authApi, type DeviceInfo } from '@/features/auth/api/auth'
 import { useAuthStore } from '@/features/auth/store/authStore'
@@ -16,6 +17,8 @@ import { useUiToast } from '../../framework/toast'
 import { UserAvatar } from '../../framework/UserAvatar'
 import { formatRelativeTime } from '../relativeTime'
 import { SettingsColumn } from '../SettingsFrame'
+import BlacklistSection from './BlacklistSection'
+import PrivacySection from './PrivacySection'
 
 type Translate = (key: string, params?: Record<string, string | number>) => string
 
@@ -50,7 +53,7 @@ function normalizeDevices(list: unknown): DeviceInfo[] {
 type PendingRemoval = { device: DeviceInfo; kind: 'remove' | 'logout' }
 
 export default function AccountSection() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const router = useRouter()
   const toast = useUiToast()
   const user = useAuthStore((s) => s.user)
@@ -64,13 +67,22 @@ export default function AccountSection() {
   const [removing, setRemoving] = useState(false)
   const { confirm, dialog } = useConfirm()
 
+  // useUiToast 每次渲染都返回新对象，不能进 useCallback 的依赖（否则 loadDevices 跟着重建，挂载 effect 变成循环拉取）；用 ref 转一手。
+  const toastRef = useRef(toast)
+  useEffect(() => {
+    toastRef.current = toast
+  }, [toast])
+
   const loadDevices = useCallback(async () => {
     setLoadError(null)
     try {
       const response = await authApi.getDevices()
       setDevices(normalizeDevices(response.devices))
     } catch (err) {
-      setLoadError(err instanceof DeviceShapeError || !(err instanceof Error) ? t('devices.loadFailed') : err.message)
+      const message = err instanceof DeviceShapeError || !(err instanceof Error) ? t('devices.loadFailed') : err.message
+      setLoadError(message)
+      // 行内有重试，但加载失败本身也提示一下（对齐旧版 DevicesPage 的 toast）。
+      toastRef.current.error(t('devices.toast.loadFailed'), message)
     }
   }, [t])
 
@@ -132,7 +144,7 @@ export default function AccountSection() {
       <Section>
         <Row
           title={t('shell.settings.devices')}
-          subtitle={t('devices.securityBody')}
+          subtitle={t('devices.subtitle')}
           icon={<Glyph icon={KeyRound} size={17} />}
           iconColor="var(--sys-blue)"
           chevron={false}
@@ -155,13 +167,30 @@ export default function AccountSection() {
         ) : null}
         {devices && devices.length === 0 ? <SectionFooter>{t('devices.empty')}</SectionFooter> : null}
         {devices?.map((device) => {
-          const lastActive = device.last_active_at ? formatRelativeTime(device.last_active_at, t) : null
-          const subtitle = `${device.ip_address ? `${device.ip_address} · ` : ''}${lastActive ? t('devices.lastActive', { time: lastActive }) : ''}`
+          const lastActive = device.last_active_at ? formatRelativeTime(device.last_active_at, t, Date.now(), locale) : null
+          // 与旧版 DevicesPage 对齐：IP / 最后活跃一行，登录时间另起一行（手机上不至于折成四行），缺的那一项省略。
+          const head = [
+            `IP: ${device.ip_address?.trim() || t('devices.unknown')}`,
+            lastActive ? t('devices.lastActive', { time: lastActive }) : null,
+          ].filter((line): line is string => line !== null)
+          const loginTime = device.created_at ? t('devices.loginTime', { time: new Date(device.created_at).toLocaleString(locale) }) : null
+          const subtitle =
+            head.length === 0 ? (loginTime ?? undefined) : (
+              <>
+                {head.join(' · ')}
+                {loginTime ? (
+                  <>
+                    <br />
+                    {loginTime}
+                  </>
+                ) : null}
+              </>
+            )
           return (
             <Row
               key={device.device_id}
               title={deviceName(device.device_info, t)}
-              subtitle={subtitle || undefined}
+              subtitle={subtitle}
               icon={deviceIcon(device.device_info)}
               iconColor="var(--sys-gray)"
               chevron={false}
@@ -176,7 +205,18 @@ export default function AccountSection() {
             />
           )
         })}
+        <SectionFooter className="hig-settings-note">
+          <Text as="span" variant="footnote" tone="secondary">
+            {t('devices.securityBody')}
+          </Text>
+        </SectionFooter>
       </Section>
+
+      <SectionHeader>{t('shell.settings.privacy')}</SectionHeader>
+      <PrivacySection />
+
+      <SectionHeader>{t('shell.settings.blacklist.title')}</SectionHeader>
+      <BlacklistSection />
 
       <SectionHeader>{t('shell.settings.account')}</SectionHeader>
       <Section>

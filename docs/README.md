@@ -20,7 +20,7 @@
 | [API_QUICK_REF.md](./API_QUICK_REF.md) | API 快速参考：常用端点和示例代码 |
 | [ANIMATION.md](./ANIMATION.md) | 动画与图形分工：Motion / GSAP / anime.js / p5 各管什么、加载方式与体积 |
 | [LANDING_DESIGN.md](./LANDING_DESIGN.md) | 首页与下载页的设计：结构、动效分工、版本数据从哪来 |
-| [HIG_PREVIEW.md](./HIG_PREVIEW.md) | `/ui` 预览版：Apple HIG + Liquid Glass 的分工、令牌、透镜与本地预览方法 |
+| [HIG_UI.md](./HIG_UI.md) | 登录后的正式界面（`/app/*`）：Apple HIG + Liquid Glass 的分工、令牌、透镜、加载与本地预览方法 |
 
 ### 运维文档
 

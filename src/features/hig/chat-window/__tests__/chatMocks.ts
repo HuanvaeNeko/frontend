@@ -15,6 +15,8 @@ export function makeSpies() {
     getGroupMessages: vi.fn(),
     sendMessage: vi.fn(),
     sendGroupMessage: vi.fn(),
+    deleteMessage: vi.fn(),
+    recallMessage: vi.fn(),
     uploadFile: vi.fn(),
     getPresignedUrl: vi.fn(),
     getFriendFilePresignedUrl: vi.fn(),
@@ -31,8 +33,12 @@ export function resetSpies(spies: MockSpies) {
   for (const fn of Object.values(spies)) fn.mockReset()
 }
 
-export const messagesApiFactory = (s: MockSpies) => ({ messagesApi: { getMessages: s.getMessages, sendMessage: s.sendMessage } })
-export const groupMessagesApiFactory = (s: MockSpies) => ({ groupMessagesApi: { getMessages: s.getGroupMessages, sendMessage: s.sendGroupMessage } })
+export const messagesApiFactory = (s: MockSpies) => ({
+  messagesApi: { getMessages: s.getMessages, sendMessage: s.sendMessage, deleteMessage: s.deleteMessage, recallMessage: s.recallMessage },
+})
+export const groupMessagesApiFactory = (s: MockSpies) => ({
+  groupMessagesApi: { getMessages: s.getGroupMessages, sendMessage: s.sendGroupMessage, deleteMessage: s.deleteMessage, recallMessage: s.recallMessage },
+})
 export const realtimeFactory = (s: MockSpies) => ({ setActiveChat: s.setActiveChat, markConversationRead: s.markConversationRead })
 export const navigationFactory = (s: Pick<MockSpies, 'push'> & { back?: MockSpies['push'] }) => ({
   useRouter: () => ({ push: s.push, replace: vi.fn(), back: s.back ?? vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),

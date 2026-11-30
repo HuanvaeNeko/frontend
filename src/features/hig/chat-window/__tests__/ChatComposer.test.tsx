@@ -103,8 +103,8 @@ describe('ChatComposer 表情与附件', () => {
     await waitFor(() => expect(input.value).toBe(`a${items[0].textContent}b`))
   })
 
-  it('附件菜单三项各对应一个带 accept 的多选 input；选中文件后交给 onSendFiles', async () => {
-    const { onSendFiles } = renderComposer()
+  it('附件菜单三项各对应一个带 accept 的多选 input', async () => {
+    renderComposer()
     expect(screen.getByTestId('attach-image-input')).toHaveAttribute('accept', 'image/*')
     expect(screen.getByTestId('attach-video-input')).toHaveAttribute('accept', 'video/*')
     expect(screen.getByTestId('attach-file-input')).not.toHaveAttribute('accept')
@@ -124,16 +124,56 @@ describe('ChatComposer 表情与附件', () => {
     expect(clickSpy).toHaveBeenCalledTimes(2)
     expect(clickSpy.mock.instances[1]).toBe(screen.getByTestId('attach-file-input'))
     clickSpy.mockRestore()
-
-    const file = new File(['x'], 'photo.png', { type: 'image/png' })
-    fireEvent.change(screen.getByTestId('attach-image-input'), { target: { files: [file] } })
-    expect(onSendFiles).toHaveBeenCalledWith([file])
   })
 
-  it('粘贴图片直接当附件发送', () => {
+  it('选中文件后先列成 chip（名字 + 大小），点发送才交给 onSendFiles，发完 chips 清空', async () => {
+    const { onSendFiles } = renderComposer()
+    const file = new File(['x'], 'photo.png', { type: 'image/png' })
+    fireEvent.change(screen.getByTestId('attach-image-input'), { target: { files: [file] } })
+    // 和 Fluent 版的差别：选中不等于发送
+    expect(onSendFiles).not.toHaveBeenCalled()
+    expect(screen.getByTestId('composer-attachments')).toBeInTheDocument()
+    const chip = screen.getByTestId('composer-attachment-photo.png')
+    expect(chip).toHaveTextContent('photo.png')
+    expect(chip).toHaveTextContent('1 B')
+    expect(screen.getByTestId('send-button')).toBeEnabled()
+
+    fireEvent.click(screen.getByTestId('send-button'))
+    await waitFor(() => expect(onSendFiles).toHaveBeenCalledWith([file]))
+    await waitFor(() => expect(screen.queryByTestId('composer-attachments')).not.toBeInTheDocument())
+  })
+
+  it('chip 可以单独移除；多选去重；全部移除后发送键回到禁用', () => {
+    const { onSendFiles } = renderComposer()
+    const a = new File(['x'], 'a.pdf', { type: 'application/pdf' })
+    const b = new File(['y'], 'b.pdf', { type: 'application/pdf' })
+    fireEvent.change(screen.getByTestId('attach-file-input'), { target: { files: [a, b, a] } })
+    expect(screen.getAllByTestId(/composer-attachment-(a|b)\.pdf/)).toHaveLength(2)
+
+    fireEvent.click(screen.getByTestId('composer-attachment-remove-a.pdf'))
+    expect(screen.queryByTestId('composer-attachment-a.pdf')).not.toBeInTheDocument()
+    expect(screen.getByTestId('composer-attachment-b.pdf')).toBeInTheDocument()
+    expect(onSendFiles).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByTestId('composer-attachment-remove-b.pdf'))
+    expect(screen.queryByTestId('composer-attachments')).not.toBeInTheDocument()
+    expect(screen.getByTestId('send-button')).toBeDisabled()
+  })
+
+  it('没发出去的文件留在 chips 里（onSendFiles 返回失败列表）', async () => {
+    const file = new File(['x'], 'retry.png', { type: 'image/png' })
+    renderComposer({ onSendFiles: vi.fn(async () => [file]) })
+    fireEvent.change(screen.getByTestId('attach-image-input'), { target: { files: [file] } })
+    fireEvent.click(screen.getByTestId('send-button'))
+    await waitFor(() => expect(screen.getByTestId('send-button')).toBeEnabled())
+    expect(screen.getByTestId('composer-attachment-retry.png')).toBeInTheDocument()
+  })
+
+  it('粘贴图片先变成 chip，不直接上传', () => {
     const { input, onSendFiles } = renderComposer()
     const file = new File(['x'], 'clipboard.png', { type: 'image/png' })
     fireEvent.paste(input, { clipboardData: { files: [file], getData: () => '' } })
-    expect(onSendFiles).toHaveBeenCalledWith([file])
+    expect(onSendFiles).not.toHaveBeenCalled()
+    expect(screen.getByTestId('composer-attachment-clipboard.png')).toBeInTheDocument()
   })
 })

@@ -5,9 +5,16 @@ import { usePathname } from '@/lib/navigation'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import RegisterPage, { passwordStrength } from '../RegisterPage'
 
+// toast 只挂在 UiRoot 里，页面测试看不到 DOM；物住 hook 级 API 断言调用。
+const mockToast = { show: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn() }
+vi.mock('@/features/hig/framework/toast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/hig/framework/toast')>()),
+  useUiToast: () => mockToast,
+}))
+
 /**
- * /ui/register（HIG 版）：字段与校验对齐旧版 RegisterForm（用户 ID ≥3、昵称必填、邮箱格式、密码 6–100、两次一致、勾选条款），
- * 成功后 register → 自动 login → /ui/chat。
+ * /app/register（HIG 版）：字段与校验对齐旧版 RegisterForm（用户 ID ≥3、昵称必填、邮箱格式、密码 6–100、两次一致、勾选条款），
+ * 成功后 register → 自动 login → /app/chat。
  */
 
 function PathProbe() {
@@ -18,7 +25,7 @@ const renderRegister = () => {
   const router = createMemoryRouter(
     [
       {
-        path: '/ui/register',
+        path: '/app/register',
         element: (
           <>
             <PathProbe />
@@ -26,10 +33,10 @@ const renderRegister = () => {
           </>
         ),
       },
-      { path: '/ui/login', element: <PathProbe /> },
-      { path: '/ui/chat', element: <PathProbe /> },
+      { path: '/app/login', element: <PathProbe /> },
+      { path: '/app/chat', element: <PathProbe /> },
     ],
-    { initialEntries: ['/ui/register'] },
+    { initialEntries: ['/app/register'] },
   )
   render(<RouterProvider router={router} />)
   return router
@@ -87,7 +94,7 @@ describe('RegisterPage', () => {
     expect(await screen.findByText('密码不匹配')).toBeInTheDocument()
   })
 
-  it('校验通过后 register 再自动 login，并跳到 /ui/chat', async () => {
+  it('校验通过后 register 再自动 login，并跳到 /app/chat', async () => {
     const register = vi.spyOn(useAuthStore.getState(), 'register').mockResolvedValue(undefined)
     const login = vi.spyOn(useAuthStore.getState(), 'login').mockResolvedValue(undefined)
     renderRegister()
@@ -100,7 +107,7 @@ describe('RegisterPage', () => {
       expect(register).toHaveBeenCalledWith({ user_id: 'bob', nickname: 'Bob', email: 'bob@example.com', password: 'secret123' }),
     )
     await waitFor(() => expect(login).toHaveBeenCalledWith({ user_id: 'bob', password: 'secret123' }))
-    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/ui/chat'))
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/app/chat'))
   })
 
   it('register 抛错时在卡片内用红字展示错误', async () => {
@@ -112,6 +119,50 @@ describe('RegisterPage', () => {
     await fireEvent.click(screen.getByRole('button', { name: '创建账户' }))
 
     expect(await screen.findByText('用户 ID 已被占用')).toBeInTheDocument()
-    expect(screen.getByTestId('path')).toHaveTextContent('/ui/register')
+    expect(screen.getByTestId('path')).toHaveTextContent('/app/register')
+  })
+
+  it('注册成功但自动登录失败：提示「请登录」并跳到登录页', async () => {
+    mockToast.success.mockReset()
+    vi.spyOn(useAuthStore.getState(), 'register').mockResolvedValue(undefined)
+    vi.spyOn(useAuthStore.getState(), 'login').mockRejectedValue(new Error('自动登录失败'))
+    renderRegister()
+
+    fill({ userId: 'bob', nickname: 'Bob', email: 'bob@example.com', password: 'secret123', confirmPassword: 'secret123' })
+    agree()
+    await fireEvent.click(screen.getByRole('button', { name: '创建账户' }))
+
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/app/login'))
+    expect(mockToast.success).toHaveBeenCalledWith('注册成功，请登录')
+  })
+
+  it('密码与确认密码各有独立的显示/隐藏开关', async () => {
+    renderRegister()
+
+    const password = screen.getByLabelText('密码') as HTMLInputElement
+    const confirm = screen.getByLabelText('确认密码') as HTMLInputElement
+    expect(password.type).toBe('password')
+    expect(confirm.type).toBe('password')
+
+    const toggles = screen.getAllByRole('button', { name: '显示密码' })
+    expect(toggles).toHaveLength(2)
+    fireEvent.click(toggles[1])
+    expect(confirm.type).toBe('text')
+    expect(password.type).toBe('password')
+    expect(screen.getAllByRole('button', { name: '隐藏密码' })).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: '显示密码' }))
+    expect(password.type).toBe('text')
+    expect(screen.getAllByRole('button', { name: '隐藏密码' })).toHaveLength(2)
+  })
+
+  it('卡片下方的链接去登录页', async () => {
+    renderRegister()
+
+    // 「已有账户，去登录」本身就带引导语，前面不再重复一句「已有账户？」
+    expect(screen.getAllByText(/已有账户/)).toHaveLength(1)
+    await fireEvent.click(screen.getByRole('button', { name: '已有账户，去登录' }))
+
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/app/login'))
   })
 })

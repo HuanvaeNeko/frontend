@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Conversation } from '@/features/chat/store/chatStore'
 import { useFriendsStore } from '@/features/chat/store/friendsStore'
@@ -102,7 +102,21 @@ describe('ChatWindowHeader', () => {
     expect(push).toHaveBeenCalledWith(contactGroupPath('g-1'))
   })
 
-  it('桌面布局没有返回键；手机布局显示返回键，点一下 router.back()', () => {
+  it('群聊菜单多一项「群管理」跳群管理页；好友菜单没有这一项', async () => {
+    renderHig(<ChatWindowHeader conversation={group} />)
+    fireEvent.click(screen.getByTestId('chat-header-profile'))
+    // 这条文案走 messages.ts（chatMocks 的 t 返回 key），其余菜单项走本地 text.ts
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'chat.window.groupManage' }))
+    expect(push).toHaveBeenLastCalledWith(contactGroupPath('g-1'))
+    cleanup()
+
+    renderHig(<ChatWindowHeader conversation={friend} />)
+    fireEvent.click(screen.getByTestId('chat-header-profile'))
+    await screen.findByRole('menuitem', { name: '查看资料' })
+    expect(screen.queryByRole('menuitem', { name: 'chat.window.groupManage' })).toBeNull()
+  })
+
+  it('桌面布局没有返回键；手机布局显示返回键，点一下回列表页（push，不走 history.back：深链 / 刷新时历史里没有列表）', () => {
     const { unmount } = renderHig(<ChatWindowHeader conversation={friend} />)
     expect(screen.queryByTestId('chat-header-back')).toBeNull()
     unmount()
@@ -110,6 +124,7 @@ describe('ChatWindowHeader', () => {
     spies.fold = 'phone'
     renderHig(<ChatWindowHeader conversation={friend} />)
     fireEvent.click(screen.getByTestId('chat-header-back'))
-    expect(spies.back).toHaveBeenCalledTimes(1)
+    expect(spies.push).toHaveBeenCalledWith(ROUTES.app.chat)
+    expect(spies.back).not.toHaveBeenCalled()
   })
 })

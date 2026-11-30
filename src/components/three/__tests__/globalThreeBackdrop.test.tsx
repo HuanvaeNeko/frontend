@@ -106,22 +106,28 @@ describe('GlobalThreeBackdrop —— 什么时候加载 backdropScene', () => {
     expect(mountBackdrop).not.toHaveBeenCalled()
   })
 
-  it('对照：同样的桌面条件下 /app/login 会加载（下面几条「不加载」才说明是门控在起作用）', async () => {
-    renderAt('/app/login')
+  it('对照：同样的桌面条件下 /app 之外的页面（这里是 /about）会加载（下面几条「不加载」才说明是门控在起作用）', async () => {
+    renderAt('/about')
     await flushIdle()
     expect(mountBackdrop).toHaveBeenCalledTimes(1)
   })
 
-  it('/app 下加载 app 变体；prefers-reduced-motion 只是关动效，不是不加载', async () => {
+  it('/app 之外的页面加载 other 变体；prefers-reduced-motion 只是关动效，不是不加载', async () => {
     media['(prefers-reduced-motion: reduce)'] = true
-    renderAt('/app/login')
+    renderAt('/about')
     await flushIdle()
     expect(mountBackdrop).toHaveBeenCalledTimes(1)
-    expect(mountBackdrop.mock.calls[0]?.[1]).toMatchObject({ variant: 'app', enableMotion: false })
+    expect(mountBackdrop.mock.calls[0]?.[1]).toMatchObject({ variant: 'other', enableMotion: false })
   })
 
-  it('/ui 预览版：开了粒子背景也不加载，Fluent 界面不叠这层装饰', async () => {
-    renderAt('/ui/chat')
+  it('/app（HIG 界面）：开了粒子背景也不加载，登录页、聊天页、会议页都不叠这层装饰', async () => {
+    for (const path of ['/app/login', '/app/chat/f-bob', '/app/video-meeting']) {
+      const view = renderAt(path)
+      await flushIdle()
+      expect(mountBackdrop).not.toHaveBeenCalled()
+      view.unmount()
+    }
+    renderAt('/app/chat')
     await flushIdle()
     expect(mountBackdrop).not.toHaveBeenCalled()
   })
@@ -138,21 +144,21 @@ describe('GlobalThreeBackdrop —— 什么时候加载 backdropScene', () => {
     ],
   ])('受限设备（%s）：空闲时也不加载', async (_name, constrain) => {
     constrain()
-    renderAt('/app/login')
+    renderAt('/about')
     await flushIdle()
     expect(mountBackdrop).not.toHaveBeenCalled()
   })
 
   it('没有 WebGL 就不加载', async () => {
     stubWindow('WebGLRenderingContext', undefined)
-    renderAt('/app/login')
+    renderAt('/about')
     await flushIdle()
     expect(mountBackdrop).not.toHaveBeenCalled()
   })
 
   it('外壳 div 照常渲染（aria-hidden、固定定位），受限设备也一样', () => {
     setNavigator('connection', { saveData: true })
-    const { container } = renderAt('/app/login')
+    const { container } = renderAt('/about')
     const el = container.firstElementChild as HTMLElement
     expect(el).toHaveAttribute('aria-hidden', 'true')
     expect(el.className).toContain('pointer-events-none')

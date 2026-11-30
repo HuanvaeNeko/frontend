@@ -1484,25 +1484,19 @@ a.hig-row:hover {
   bottom: calc(10px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 30;
-  width: min(360px, calc(100% - 24px));
-  height: 58px;
+  align-items: stretch;
+  gap: 2px;
+  padding: 6px;
+  border-radius: var(--r-capsule);
 }
 .hig-boot > * {
   animation: hig-breathe 1.6s ease-in-out infinite alternate;
 }
 /* 断点规则和真壳（ShellFrame）一一对应：
-   ≥1024 导航 + 玻璃侧栏 + 内容；768–1023 导航 + （列表 | 内容）；<768 （列表 | 内容）+ 标签栏 */
-@media (min-width: 1024px) {
+   ≥1024 导航 + 玻璃侧栏 + 内容；768–1023 同样三栏（侧栏窄一点）；<768 （列表 | 会话）+ 标签栏（会话里收起） */
+@media (min-width: 768px) {
   .hig-boot-sidebar {
     display: flex;
-  }
-}
-@media (max-width: 1023px) {
-  .hig-boot[data-boot-mode='list'] .hig-boot-pane-list {
-    display: flex;
-  }
-  .hig-boot[data-boot-mode='list'] .hig-boot-pane-main {
-    display: none;
   }
 }
 @media (max-width: 767px) {
@@ -1510,7 +1504,23 @@ a.hig-row:hover {
     display: none;
   }
   .hig-boot-tabbar {
-    display: block;
+    display: flex;
+  }
+  .hig-boot[data-boot-mode='conversation'] .hig-boot-tabbar {
+    display: none;
+  }
+  /* 没选会话时手机上是整页列表；选了会话是会话窗口 */
+  .hig-boot[data-boot-mode='list'] .hig-boot-pane-list {
+    display: flex;
+  }
+  .hig-boot[data-boot-mode='list'] .hig-boot-pane-main {
+    display: none;
+  }
+  .hig-boot-composer {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .hig-boot-body--chat {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
   }
 }
 @keyframes hig-breathe {
@@ -1592,4 +1602,86 @@ a.hig-row:hover {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* ════════════════════════════════════════════════════════════════ 补：外壳（ShellFrame）— 角标、在线点、平板三栏、标签栏「更多」、标签栏留白 ═══ */
+/* 导航轨角标：压在图标右上角（iOS 图标角标的摆法）。外壳给的是外层定位盒，里面是设计系统的 Badge */
+.hig-sidebar-rail-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  display: flex;
+}
+/* 头像右下角的在线点（连上 WebSocket 才有）。做成 flex 容器：设计系统的 Dot 是行内 span，
+   宽高只在它当 flex item 时才生效 */
+.hig-user-presence {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: flex;
+}
+/* 平板（768–1023）：导航 + 列表栏 + 内容三栏并排，列表栏比桌面窄一点 */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .hig-sidebar,
+  .hig-boot-sidebar {
+    width: 280px;
+  }
+}
+/* 手机底部标签栏的留白：外壳按「标签栏在不在」写在 .hig-window 上，浮在内容上的输入栏按它让位。
+   这里是没经过外壳时的缺省值（比如直接渲染会话窗口的测试） */
+@media (max-width: 767px) {
+  .hig-window {
+    --hig-tabbar-inset: 84px;
+  }
+  .hig-window[data-tabbar='hidden'],
+  .hig-boot[data-boot-mode='conversation'] {
+    --hig-tabbar-inset: 0px;
+  }
+}
+/* 设计系统的 Menu 只会向下开（钉在锚点下沿）。两个贴着窗口底边的菜单——导航轨底部的头像菜单、
+   手机标签栏右端的「更多」——按打开状态翻到上方：`!important` 压过组件写的内联 top */
+.hig:has(.hig-user-menu [aria-expanded='true']) .hig-menu {
+  top: auto !important;
+  /* 窗口内边距 8 + 导航轨下内边距 10 + 头像钮 42 + 间距 6 */
+  bottom: 66px;
+}
+.hig:has(.hig-tabbar-more [aria-expanded='true']) .hig-menu {
+  top: auto !important;
+  /* 标签栏离屏底 10 + 标签栏 62 + 间距 6 */
+  bottom: calc(78px + env(safe-area-inset-bottom));
+}
+/* 骨架标签栏的零件：四枚 tab（图标 + 文字两块）+ 分隔线 + 「更多」圆钮，尺寸同真标签栏 */
+.hig-boot-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 64px;
+  height: 50px;
+  padding: 0 var(--sp-2);
+}
+.hig-boot-tab-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--fill-tertiary);
+}
+.hig-boot-tab-label {
+  width: 24px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--fill-tertiary);
+}
+.hig-boot-tabbar-separator {
+  width: 0.5px;
+  margin: 10px 4px;
+  background: var(--glass-separator);
+}
+.hig-boot-tab-more {
+  align-self: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-capsule);
+  background: var(--fill-tertiary);
 }

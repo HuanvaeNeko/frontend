@@ -1,5 +1,5 @@
 /**
- * AI 助手页（HIG / Liquid Glass，/ui/ai）。
+ * AI 助手页（HIG / Liquid Glass，/app/ai-chat）。
  * 逻辑移植自 Fluent 版（`src/features/fluent/ai/AiChatPage.tsx`）：同样的 `aiChatApi.send` / 自定义 API 两条路径，
  * 本地会话列表（`./sessions.ts`）——后端没有会话列表接口，会话只存在浏览器里；后端不流式返回，"思考中"只是一个转圈 + 可取消。
  * 界面：会话栏与对话都画在不透明的内容面板里；底部是悬浮的 Liquid Glass 输入条（iMessage 风格）。
@@ -10,6 +10,7 @@ import { aiChatApi } from '@/features/ai/api/aiChat'
 import { useShellFold } from '@/components/shell/useShellFold'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useApiConfigStore } from '@/store/apiConfig'
+import { useWSStore } from '@/store/wsStore'
 import type { ChatMessage } from '@/types'
 import { AuthField } from '../auth/AuthCard'
 import { Button, Glyph, IconButton, LiquidGlass, Sheet, Text, TextField, Toggle, Toolbar, ToolbarFlex, useConfirm } from '../design'
@@ -26,6 +27,9 @@ const LOCAL_TEXT = {
     collapse: '收起会话',
     closeSessions: '关闭会话列表',
     deleteSession: '删除会话',
+    confirmDeleteTitle: '删除这个会话？',
+    confirmDeleteDesc: '会话里的消息会一起删除，无法恢复。',
+    offline: '离线',
     emptyHint: '问我任何问题，或者从下面的推荐开始。',
     charCount: '{n} / 2000',
     errorTitle: '出错了',
@@ -38,6 +42,9 @@ const LOCAL_TEXT = {
     collapse: 'Collapse',
     closeSessions: 'Close chats',
     deleteSession: 'Delete chat',
+    confirmDeleteTitle: 'Delete this chat?',
+    confirmDeleteDesc: 'Its messages will be deleted too. This cannot be undone.',
+    offline: 'Offline',
     emptyHint: 'Ask me anything, or start with a suggestion below.',
     charCount: '{n} / 2000',
     errorTitle: 'Something went wrong',
@@ -89,6 +96,7 @@ export default function AiChatPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const composerRef = useRef<HTMLTextAreaElement | null>(null)
   const { confirm, dialog } = useConfirm()
+  const connected = useWSStore((s) => s.connected)
 
   const sessions = useAiSessionsStore((s) => s.sessions)
   const activeId = useAiSessionsStore((s) => s.activeId)
@@ -236,6 +244,30 @@ export default function AiChatPage() {
     setError(null)
   }
 
+  // 删除会话是不可恢复的（消息一起没）：先确认，和「清空」一样走 useConfirm。
+  const requestDeleteSession = async (id: string) => {
+    const ok = await confirm({
+      title: text.confirmDeleteTitle,
+      message: text.confirmDeleteDesc,
+      confirmLabel: text.deleteSession,
+      cancelLabel: text.cancel,
+      destructive: true,
+    })
+    if (!ok) return
+    removeSession(id)
+  }
+
+  const quickPrompts = (
+    <div className="hig-ai-prompts" data-testid="ai-quick-prompts">
+      {QUICK_PROMPTS.map((prompt) => (
+        <Button key={prompt.labelKey} variant="gray" size="small" onClick={() => setInput(t(prompt.textKey))}>
+          <Glyph icon={Sparkles} size={17} />
+          {t(prompt.labelKey)}
+        </Button>
+      ))}
+    </div>
+  )
+
   const showSessions = sessionsOpen ?? wide
   const hasMessages = (active?.messages.length ?? 0) > 0
   const greeting = active && active.messages.length === 0 && active.updatedAt !== active.createdAt ? t('aiChat.cleared') : t('aiChat.greeting')
@@ -279,7 +311,7 @@ export default function AiChatPage() {
                     <span className="hig-ai-session-title">{session.title || text.untitled}</span>
                     <span className="hig-ai-session-time">{formatClock(session.updatedAt)}</span>
                   </button>
-                  <IconButton label={text.deleteSession} className="hig-ai-session-delete" onClick={() => removeSession(session.id)} data-testid="ai-session-delete">
+                  <IconButton label={text.deleteSession} className="hig-ai-session-delete" onClick={() => void requestDeleteSession(session.id)} data-testid="ai-session-delete">
                     <Glyph icon={X} size={17} />
                   </IconButton>
                 </div>
@@ -304,8 +336,8 @@ export default function AiChatPage() {
               <Text as="span" variant="headline">
                 {t('aiChat.assistant')}
               </Text>
-              <span className="hig-badge" data-variant="neutral">
-                {t('layout.online')}
+              <span className="hig-badge" data-variant="neutral" data-connected={connected ? 'true' : undefined}>
+                {connected ? t('layout.online') : text.offline}
               </span>
             </span>
             <Text as="span" variant="caption" tone="secondary" className="hig-ai-subtitle">
@@ -327,19 +359,7 @@ export default function AiChatPage() {
         {empty ? (
           <div className="hig-ai-scroll">
             <div className="hig-ai-empty">
-              <UiEmptyPane
-                title={greeting}
-                action={
-                  <div className="hig-ai-prompts" data-testid="ai-quick-prompts">
-                    {QUICK_PROMPTS.map((prompt) => (
-                      <Button key={prompt.labelKey} variant="gray" size="small" onClick={() => setInput(t(prompt.textKey))}>
-                        <Glyph icon={Sparkles} size={17} />
-                        {t(prompt.labelKey)}
-                      </Button>
-                    ))}
-                  </div>
-                }
-              >
+              <UiEmptyPane title={greeting} action={quickPrompts}>
                 {text.emptyHint}
               </UiEmptyPane>
             </div>
@@ -416,6 +436,8 @@ export default function AiChatPage() {
             </LiquidGlass>
           </form>
           <span className="hig-ai-count">{text.charCount.replace('{n}', String(input.length))}</span>
+          {/* 第一条消息发出后推荐问题也要能用（旧版一直放在输入条下面）；生成中收起，避免误触 */}
+          {hasMessages && !busy ? <div className="hig-ai-composer-prompts">{quickPrompts}</div> : null}
         </div>
       </section>
 

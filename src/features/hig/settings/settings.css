@@ -35,6 +35,7 @@
   font: inherit;
   text-align: left;
   cursor: default;
+  text-decoration: none;
 }
 .hig-settings-account:hover {
   background: var(--fill-quaternary);
@@ -56,6 +57,7 @@
   font-weight: 500;
   text-align: left;
   cursor: default;
+  text-decoration: none;
 }
 .hig-settings-nav-item:hover {
   background: var(--fill-quaternary);
@@ -97,7 +99,7 @@
   padding-bottom: var(--sp-6);
 }
 
-/* 右侧是分段控件的行：窄屏放不下时控件换到下一行铺满 */
+/* 右侧是分段控件 / 上传按钮这类较宽控件的行：窄屏放不下时控件换到下一行 */
 .hig-settings-segment-row {
   flex-wrap: wrap;
 }
@@ -142,4 +144,23 @@
   .hig-range {
     max-width: 32vw;
   }
+}
+
+/* 分组卡片底部的说明文字（如设备安全提示）：iOS 设置里卡片下方那行灰色小字 */
+.hig-settings-note {
+  padding-top: var(--sp-1);
+}
+
+/* 行内错误（黑名单移除失败等） */
+.hig-settings-state-error {
+  color: var(--sys-red);
+}
+
+/* 隐藏的文件选择 input（上传自定义提示音），按钮触发它 */
+.hig-settings-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }

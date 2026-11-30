@@ -1,26 +1,39 @@
+import { ROUTES, chatPath } from '@/lib/routes'
+
 /**
- * `/ui` 预览版的路由表。
+ * HIG 界面的路由表。
  *
- * 和 `lib/routes.ts` 里的正式路由一一对应，只是前缀换成了 `/ui`。
- * 两套并存是为了让预览版和现网互不干扰：预览版里所有的跳转都必须走这里，
- * 不能混进 `/app/...`，否则点一下就掉回旧界面，看不出预览版的全貌。
+ * `/app/*` 现在整棵树都是 HIG（原 `/ui` 预览版转正），所以这里只是 `lib/routes.ts`
+ * 里正式路由的别名：HIG 代码内部继续用这个名字互相跳转，URL 的唯一事实来源仍是
+ * `ROUTES`。预览时代的 `/app/*` 由 `routes/ui.$.tsx` 永久重定向到对应的 `/app/*`。
  */
 export const UI_ROUTES = {
-  root: '/ui',
-  chat: '/ui/chat',
-  contacts: '/ui/contacts',
-  settings: '/ui/settings',
-  profile: '/ui/profile',
-  ai: '/ui/ai',
+  root: ROUTES.webAppRoot,
+  chat: ROUTES.app.chat,
+  contacts: ROUTES.app.contacts,
+  settings: ROUTES.app.settings,
+  profile: ROUTES.app.profile,
+  ai: ROUTES.app.aiChat,
+  files: ROUTES.app.files,
+  meeting: ROUTES.app.meeting,
+  bots: ROUTES.app.bots,
+  miniapps: ROUTES.app.miniapps,
+  videoMeeting: ROUTES.app.videoMeeting,
+  oauthAuthorize: ROUTES.app.oauthAuthorize,
   auth: {
-    login: '/ui/login',
-    register: '/ui/register',
+    login: ROUTES.auth.login,
+    register: ROUTES.auth.register,
   },
 } as const
 
-export function uiChatPath(conversationId: string): string {
-  return `${UI_ROUTES.chat}/${conversationId}`
-}
+export const uiChatPath = chatPath
+
+/**
+ * 进 `/app` 时允许恢复为落点的路径前缀，和 `app-index.tsx` 的白名单一致。
+ * 只有这几个主页面记「上次访问路径」：资料页、授权页、会议页这类从通知或外链进来的页面，
+ * 不该在下次打开 `/app` 时又被翻出来。
+ */
+export const UI_RESTORE_PREFIXES: readonly string[] = [UI_ROUTES.chat, UI_ROUTES.contacts, UI_ROUTES.settings]
 
 /** 设置页默认落在「外观」。 */
 export const UI_DEFAULT_SETTINGS_SECTION = 'appearance' as const

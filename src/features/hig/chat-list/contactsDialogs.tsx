@@ -16,7 +16,7 @@ interface DialogProps {
   onClose: () => void
 }
 
-function errorMessage(err: unknown, fallback: string): string {
+export function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback
 }
 
@@ -24,7 +24,7 @@ function errorMessage(err: unknown, fallback: string): string {
  * 三个对话框共用的外壳：挂载即打开，Escape / 点遮罩 / 取消 都走 onClose。
  * 表单放在 Sheet 正文里，底部的主按钮用 `form` 属性关联到它（Enter 提交、按钮提交都走同一个 onSubmit）。
  */
-function DialogFrame({
+export function DialogFrame({
   title,
   onClose,
   formId,
@@ -70,7 +70,7 @@ function DialogFrame({
 }
 
 /** 字段：小标题 + 控件 + 校验错误（系统红）或说明文字。 */
-function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string | null; hint?: string | null; children: ReactNode }) {
+export function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string | null; hint?: string | null; children: ReactNode }) {
   const noteId = `${id}-note`
   return (
     <div className="hig-dialog-field">

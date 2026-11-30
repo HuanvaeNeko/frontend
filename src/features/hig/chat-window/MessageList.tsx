@@ -1,12 +1,12 @@
 import { ArrowDown } from 'lucide-react'
-import { formatDayDivider, isSameLocalDay } from '@/features/chat/lib/dayDivider'
+import type { UIEvent } from 'react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { DragEvent, UIEvent } from 'react'
+import { formatDayDivider, isSameLocalDay } from '@/features/chat/lib/dayDivider'
 import { useI18n } from '@/i18n/I18nProvider'
 import { Button, Glyph, ScrollEdge, Text } from '../design'
-import { UiSpinner } from '../framework/panes'
+import { UiEmptyPane, UiSpinner } from '../framework/panes'
 import type { ChatMessage } from './fileUtils'
-import { isSameRun, MessageBubble, type LocalMessageStatus } from './MessageBubble'
+import { isSameRun, type LocalMessageStatus, MessageBubble } from './MessageBubble'
 import { useChatWindowText } from './text'
 
 /** 距底部小于这个像素数就算「贴着底部」 */
@@ -23,11 +23,17 @@ interface MessageListProps {
   loading: boolean
   hasMore: boolean
   loadingMore: boolean
+  /** 第一页拉取失败的提示；非空且没有消息时显示内联的「加载失败 / 重试」，而不是空态 */
+  error?: string | null
   statusOf: (message: ChatMessage) => LocalMessageStatus | undefined
   onRetry: (message: ChatMessage) => void
   onDownload: (message: ChatMessage) => void
   onLoadMore: () => void
-  onSendFiles?: (files: File[]) => void
+  onRetryLoad?: () => void
+  /** 气泡右键菜单的动作，全部由 ChatWindowPane 提供 */
+  onCopy?: (content: string) => void
+  onRecall?: (message: ChatMessage) => void
+  onDelete?: (message: ChatMessage) => void
   /** 浮在列表底部的输入栏占的高度（CSS 长度）；列表底部留白 + 「N 条新消息」药丸的位置都按它算 */
   bottomInset?: string
 }
@@ -62,11 +68,15 @@ export function MessageList({
   loading,
   hasMore,
   loadingMore,
+  error = null,
   statusOf,
   onRetry,
   onDownload,
   onLoadMore,
-  onSendFiles,
+  onRetryLoad,
+  onCopy,
+  onRecall,
+  onDelete,
   bottomInset = '70px',
 }: MessageListProps) {
   const { t, locale } = useI18n()
@@ -77,8 +87,6 @@ export function MessageList({
   const [unseenCount, setUnseenCount] = useState(0)
   const prevEdgesRef = useRef<Edges>({ key: '' })
   const prependAnchorRef = useRef<{ height: number; top: number } | null>(null)
-  const [dragging, setDragging] = useState(false)
-  const dragDepthRef = useRef(0)
 
   const scrollToBottom = useCallback((smooth = false) => {
     const el = containerRef.current
@@ -103,8 +111,9 @@ export function MessageList({
     } else {
       stickRef.current = false
     }
-    // 拉到顶部 → 翻更早的一页；记下当前滚动高度 / 位置，prepend 后按差值还原视口
-    if (el.scrollTop === 0 && hasMore && !loadingMore && messages.length > 0) {
+    // 拉到顶部 → 翻更早的一页；记下当前滚动高度 / 位置，prepend 后按差值还原视口。
+    // iOS 橡皮筋会把 scrollTop 拉成负数，所以用 <= 0 而不是 === 0
+    if (el.scrollTop <= 0 && hasMore && !loadingMore && messages.length > 0) {
       prependAnchorRef.current = { height: el.scrollHeight, top: el.scrollTop }
       onLoadMore()
     }
@@ -143,43 +152,23 @@ export function MessageList({
     prevEdgesRef.current = { key: conversationKey, first: first?.message_uuid, last: last?.message_uuid }
   }, [messages, conversationKey, currentUserId])
 
-  // 图片 / 视频加载完会把内容撑高，贴底时补一次跟随（load 事件不冒泡，用捕获阶段监听）
+  // 图片 / 视频加载完会把内容撑高，贴底时补一次跟随。load / loadedmetadata 都不冒泡，用捕获阶段监听；
+  // 视频拿到元数据（尺寸定了）时就要跟一次，不然等不到 load（旧 ChatWindow 的做法）
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
-    const onMediaLoad = () => {
+    const onMediaLoaded = () => {
       if (stickRef.current) el.scrollTop = el.scrollHeight
     }
-    el.addEventListener('load', onMediaLoad, true)
-    return () => el.removeEventListener('load', onMediaLoad, true)
+    el.addEventListener('load', onMediaLoaded, true)
+    el.addEventListener('loadedmetadata', onMediaLoaded, true)
+    return () => {
+      el.removeEventListener('load', onMediaLoaded, true)
+      el.removeEventListener('loadedmetadata', onMediaLoaded, true)
+    }
   }, [])
 
   const handleJump = () => scrollToBottom(true)
-
-  const handleDragEnter = (event: DragEvent<HTMLDivElement>) => {
-    if (!onSendFiles) return
-    event.preventDefault()
-    dragDepthRef.current += 1
-    setDragging(true)
-  }
-  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
-    if (!onSendFiles) return
-    event.preventDefault()
-  }
-  const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
-    if (!onSendFiles) return
-    event.preventDefault()
-    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1)
-    if (dragDepthRef.current === 0) setDragging(false)
-  }
-  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
-    if (!onSendFiles) return
-    event.preventDefault()
-    dragDepthRef.current = 0
-    setDragging(false)
-    const files = Array.from(event.dataTransfer.files)
-    if (files.length > 0) onSendFiles(files)
-  }
 
   const handleScrollEvent = (_event: UIEvent<HTMLDivElement>) => handleScroll()
 
@@ -190,10 +179,6 @@ export function MessageList({
         className="h-full overflow-y-auto px-4 pt-3"
         style={{ paddingBottom: `calc(${bottomInset} + 12px)`, overscrollBehavior: 'contain' }}
         onScroll={handleScrollEvent}
-        onDragEnter={handleDragEnter}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
         role="log"
         aria-label={text.messageList}
         data-testid="message-scroll-container"
@@ -242,11 +227,14 @@ export function MessageList({
                   status={statusOf(message)}
                   onRetry={onRetry}
                   onDownload={onDownload}
+                  onCopy={onCopy}
+                  onRecall={onRecall}
+                  onDelete={onDelete}
                 />
               </div>
             )
           })}
-          {messages.length === 0 && !loading ? (
+          {messages.length === 0 && !loading && !error ? (
             <div className="flex justify-center py-8" data-testid="empty-messages">
               <Text variant="callout" tone="secondary">
                 {t('chat.window.noMessage')}
@@ -257,6 +245,14 @@ export function MessageList({
       </div>
       <ScrollEdge edge="top" />
       <ScrollEdge edge="bottom" />
+      {error && messages.length === 0 && !loading ? (
+        // 第一页拉取失败：内联的「加载失败 / 重试」（和会话列表一样），不落到空态
+        <div className="absolute inset-x-0 top-0" style={{ bottom: bottomInset }} data-testid="messages-error">
+          <UiEmptyPane title={t('shell.list.loadFailed')} action={onRetryLoad ? <Button variant="prominent" onClick={onRetryLoad}>{t('shell.list.retry')}</Button> : undefined}>
+            {error}
+          </UiEmptyPane>
+        </div>
+      ) : null}
       {loading && messages.length === 0 ? (
         // 第一屏消息还没回来：按真实气泡的形状贴底画几条灰块，不盖住整个列表
         <div
@@ -266,9 +262,9 @@ export function MessageList({
           aria-label={t('chat.window.loading')}
           style={{ position: 'absolute', left: 0, right: 0, bottom: bottomInset, padding: '12px var(--layout-margin)' }}
         >
-          {LOADING_BUBBLES.map((bubble) => (
+          {LOADING_BUBBLES.map((bubble, index) => (
             <span
-              key={`${bubble.side}-${bubble.wide ? 'wide' : 'normal'}`}
+              key={`${index}-${bubble.side}-${bubble.wide ? 'wide' : 'normal'}`}
               className={`hig-boot-bubble${bubble.side === 'own' ? ' hig-boot-bubble--own' : ''}${bubble.wide ? ' hig-boot-bubble--wide' : ''}`}
             />
           ))}
@@ -280,23 +276,6 @@ export function MessageList({
             <Glyph icon={ArrowDown} size={17} />
             {t('chat.window.newMessagesBelow', { n: unseenCount })}
           </Button>
-        </div>
-      ) : null}
-      {dragging ? (
-        <div
-          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
-          style={{ background: 'color-mix(in srgb, var(--tint) 12%, transparent)' }}
-          data-testid="file-drop-overlay"
-        >
-          <div
-            className="flex flex-col items-center gap-1 border-2 border-dashed px-6 py-4"
-            style={{ borderColor: 'var(--tint)', background: 'var(--bg)', borderRadius: 'var(--r-popover)' }}
-          >
-            <Text variant="headline">{t('chat.window.dragUploadTitle')}</Text>
-            <Text variant="footnote" tone="secondary">
-              {text.dropHint}
-            </Text>
-          </div>
         </div>
       ) : null}
     </div>

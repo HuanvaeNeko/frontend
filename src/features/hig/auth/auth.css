@@ -94,6 +94,11 @@
   gap: 6px;
   color: var(--sys-red);
 }
+/* 登录卡片里常驻的一行报错位：没报错时也占一行高，报错出现时布局不动 */
+.hig-auth-error-slot {
+  /* 17px 是报错行里图标的高度：行高比它小，不留够整行还会长高 */
+  min-height: max(var(--lh-footnote), 17px);
+}
 .hig-auth-success {
   display: inline-flex;
   align-items: center;
@@ -121,7 +126,8 @@
   margin-top: var(--sp-1);
 }
 
-.hig-auth-footer {
+/* 卡片下方的「还没有账户？ 创建新账户」：文案 + 链接，居中一行 */
+.hig-auth-alternate {
   display: flex;
   align-items: center;
   justify-content: center;

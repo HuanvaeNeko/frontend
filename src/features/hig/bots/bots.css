@@ -1,0 +1,48 @@
+/*
+ * 机器人页：与联系人页同一套「分组列表页」骨架——
+ * 内容面板上铺 grouped 底色，白色 section 卡片浮在上面；宽屏限宽居中（iOS / iPadOS 设置页的做法）。
+ */
+.hig-bots {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-grouped);
+}
+.hig-bots-inner {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 680px;
+  min-height: 0;
+  margin: 0 auto;
+}
+.hig-bots-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 16px var(--layout-margin) 12px;
+}
+.hig-bots-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+/* 加载失败：列表位置上的一张卡（标题 + 原因 + 重试） */
+.hig-bots-notice {
+  flex: none;
+  padding: 0 var(--layout-margin) 12px;
+}
+/* 空状态：UiEmptyPane 自己是滚动区，这层只挂 test id，不参与布局 */
+.hig-bots-state {
+  display: contents;
+}
+.hig-bots-list > section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

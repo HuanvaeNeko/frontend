@@ -1,3 +1,4 @@
+import { Markdown } from '@/components/ui/markdown'
 import { useI18n } from '@/i18n/I18nProvider'
 import { Text } from '../design'
 import { CardMessageView } from './CardMessageView'
@@ -12,6 +13,8 @@ interface MessageContentProps {
   isOwn: boolean
   conversationType: 'friend' | 'group'
   onDownload: (message: ChatMessage) => void
+  /** 右键菜单「预览」每点一次 +1：图片开灯箱、视频开始播放 */
+  previewToken?: number
 }
 
 /**
@@ -24,20 +27,21 @@ export const PANEL_TYPES = new Set(['card', 'meeting_invite', 'group_card'])
 export const MEDIA_TYPES = new Set(['image', 'video'])
 
 /**
- * 按消息类型分发渲染。文本 / 图片 / 视频 / 文件 / 卡片 / 会议邀请 / 群名片之外
- * 一律显示「不支持的消息类型」；系统提示与撤回提示在 MessageBubble 那层就分流了。
+ * 按消息类型分发渲染。文本走旧版同一个 Markdown 渲染器（GFM / 公式 / 代码高亮，样式覆盖在 chatWindow.css）；
+ * 图片 / 视频 / 文件 / 卡片 / 会议邀请 / 群名片之外一律显示「不支持的消息类型」；
+ * 系统提示与撤回提示在 MessageBubble 那层就分流了。
  */
-export function MessageContent({ message, isOwn, conversationType, onDownload }: MessageContentProps) {
+export function MessageContent({ message, isOwn, conversationType, onDownload, previewToken = 0 }: MessageContentProps) {
   const { t } = useI18n()
   const type = String(message.message_type)
 
   switch (type) {
     case 'text':
-      return <span className="whitespace-pre-wrap break-words">{message.message_content}</span>
+      return <Markdown className="hig-markdown">{message.message_content}</Markdown>
     case 'image':
-      return <ImageMessage message={message} conversationType={conversationType} />
+      return <ImageMessage message={message} conversationType={conversationType} onDownload={onDownload && (() => onDownload(message))} previewToken={previewToken} />
     case 'video':
-      return <VideoMessage message={message} conversationType={conversationType} />
+      return <VideoMessage message={message} conversationType={conversationType} onDownload={onDownload && (() => onDownload(message))} previewToken={previewToken} />
     case 'file':
       return <FileMessageCard message={message} isOwn={isOwn} onDownload={onDownload} />
     case 'card':
