@@ -1,5 +1,6 @@
 import { m, useReducedMotion } from 'motion/react'
-import { useId, type ReactNode } from 'react'
+import { useId, type CSSProperties, type ReactNode } from 'react'
+import { Badge } from './Avatar'
 import { LiquidGlass } from './LiquidGlass'
 import { iconFor, type HigIcon } from './icons'
 
@@ -15,7 +16,10 @@ export interface TabItem<T extends string> {
   icon: HigIcon
   /** 选中时替换的图标（通常是 filled 版）；没传就把 icon 填充实心。 */
   iconSelected?: HigIcon
+  /** 未读之类的角标数；0 / 不传不画。超过 99 显示 99+。 */
   badge?: number
+  /** 角标元素的 data-testid（端到端测试靠它找角标，标签栏和桌面导航轨用同一个名字）。 */
+  badgeTestId?: string
 }
 
 export interface TabBarProps<T extends string> {
@@ -26,13 +30,15 @@ export interface TabBarProps<T extends string> {
   /** separator 之后的尾部位置，一般放搜索。 */
   trailing?: ReactNode
   className?: string
+  /** `<nav>` 上的 data-testid，给端到端测试一个稳定的钩子。 */
+  'data-testid'?: string
 }
 
-export function TabBar<T extends string>({ tabs, value, onChange, minimized = false, trailing, className }: TabBarProps<T>) {
+export function TabBar<T extends string>({ tabs, value, onChange, minimized = false, trailing, className, 'data-testid': testId }: TabBarProps<T>) {
   const thumbId = useId()
   const reduceMotion = useReducedMotion()
   return (
-    <LiquidGlass as="nav" className={['hig-tabbar', className ?? ''].filter(Boolean).join(' ')} lens data-minimized={minimized ? 'true' : undefined} aria-label="标签栏">
+    <LiquidGlass as="nav" className={['hig-tabbar', className ?? ''].filter(Boolean).join(' ')} lens data-minimized={minimized ? 'true' : undefined} aria-label="标签栏" data-testid={testId}>
       {tabs.map((tab) => {
         const selected = tab.value === value
         return (
@@ -50,8 +56,8 @@ export function TabBar<T extends string>({ tabs, value, onChange, minimized = fa
             <span className="hig-tabbar-icon" style={{ position: 'relative' }}>
               {iconFor(tab.icon, tab.iconSelected, selected, 24)}
               {tab.badge && tab.badge > 0 ? (
-                <span className="hig-badge" style={{ position: 'absolute', top: -4, right: -10 }}>
-                  {tab.badge > 99 ? '99+' : tab.badge}
+                <span className="hig-tabbar-badge" data-testid={tab.badgeTestId} style={BADGE_POSITION}>
+                  <Badge count={tab.badge} />
                 </span>
               ) : null}
             </span>
@@ -70,3 +76,6 @@ export function TabBar<T extends string>({ tabs, value, onChange, minimized = fa
     </LiquidGlass>
   )
 }
+
+/** 角标挂在图标右上角（和原 MobileTabBar 的摆法一致） */
+const BADGE_POSITION: CSSProperties = { position: 'absolute', top: -4, right: -10 }
