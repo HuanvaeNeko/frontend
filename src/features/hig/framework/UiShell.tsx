@@ -457,7 +457,10 @@ function UserMenu() {
   )
 }
 
-/** 手机标签栏右端的「更多」：标签栏放不下的个人资料、主题、退出登录（确认框和头像菜单共用）。 */
+/** 「更多」菜单里放不进标签栏的工具入口（文件 / 会议 / 机器人 / 小程序），顺序同导航轨。 */
+const PHONE_MORE_TOOLS = NAV_ITEMS.filter((item) => !PHONE_TABS.has(item.key) && item.key !== 'settings')
+
+/** 手机标签栏右端的「更多」：标签栏放不下的工具页、个人资料、主题、退出登录（确认框和头像菜单共用）。 */
 function PhoneMoreMenu() {
   const { t } = useI18n()
   const router = useRouter()
@@ -469,18 +472,21 @@ function PhoneMoreMenu() {
         align="end"
         className="hig-tabbar-more"
         items={[
+          ...PHONE_MORE_TOOLS.map((item) => ({ id: item.key, label: t(item.labelKey), icon: <item.icon {...iconProps(17)} /> })),
           { id: 'profile', label: t('shell.nav.profile'), icon: <User {...iconProps(17)} /> },
           ...themeMenu.items.map((item, index) => ({ ...item, separatorBefore: index === 0 })),
           { id: 'logout', label: t('shell.logoutConfirm.confirm'), icon: <LogOut {...iconProps(17)} />, destructive: true, separatorBefore: true },
         ]}
         onSelect={(id) => {
-          if (id === 'profile') router.push(UI_ROUTES.profile)
+          const tool = PHONE_MORE_TOOLS.find((item) => item.key === id)
+          if (tool) router.push(tool.to)
+          else if (id === 'profile') router.push(UI_ROUTES.profile)
           else if (id === 'logout') requestLogout()
           else themeMenu.select(id)
         }}
       >
         {({ toggle, triggerProps }) => (
-          <IconButton label={t('shell.nav.more')} {...triggerProps} onClick={toggle}>
+          <IconButton label={t('shell.nav.more')} data-testid="ui-tabbar-more" {...triggerProps} onClick={toggle}>
             <Glyph icon={Ellipsis} size={24} />
           </IconButton>
         )}

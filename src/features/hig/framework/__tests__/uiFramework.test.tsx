@@ -332,6 +332,20 @@ describe('UiShell', () => {
     vi.unstubAllGlobals()
   })
 
+  it('手机「更多」里有标签栏放不下的工具页（文件 / 会议 / 机器人 / 小程序），点进去是整页', async () => {
+    stubViewport(390)
+    const router = renderAt('/app/chat', [
+      { path: '/app/chat', element: <UiShell><div>聊天</div></UiShell> },
+      { path: '/app/files', element: <UiShell><div>文件页</div></UiShell> },
+    ])
+    fireEvent.click(screen.getByTestId('ui-tabbar-more'))
+    for (const name of ['我的文件', '视频会议', '机器人', '小程序']) expect(await screen.findByRole('menuitem', { name })).toBeTruthy()
+    fireEvent.click(screen.getByRole('menuitem', { name: '我的文件' }))
+    await waitFor(() => expect(screen.getByText('文件页')).toBeTruthy())
+    expect(router.state.location.pathname).toBe('/app/files')
+    vi.unstubAllGlobals()
+  })
+
   it('手机「更多」：个人资料 / 主题 / 退出登录（先确认，复用现有登出流程）', async () => {
     stubViewport(390)
     const logout = vi.fn(async () => {})
