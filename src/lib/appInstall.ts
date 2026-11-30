@@ -2,7 +2,10 @@
 export const RELEASES_URL = 'https://github.com/huanwei520/Huanvae-Chat-App/releases'
 export const RELEASE_PAGE_URL = 'https://github.com/huanwei520/Huanvae-Chat-App/releases/latest'
 export const RELEASE_API_URL = 'https://api.github.com/repos/huanwei520/Huanvae-Chat-App/releases/latest'
-export const PROXY_PREFIX_URL = 'https://ghproxy.com/'
+// 国内加速前缀。ghproxy.com 这个域名已经不在了：2026-11-30 实测它会 302 到 ghfast.top 的首页（text/html），
+// 点「下载」打开的是一个网页而不是安装包。换成 ghfast.top（同一实测可用，返回 octet-stream）。
+// 镜像站经常换域名，坏的时候只需要改这一行。
+export const PROXY_PREFIX_URL = 'https://ghfast.top/'
 const CACHE_KEY = 'huanvae.install-targets.latest'
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000
 
