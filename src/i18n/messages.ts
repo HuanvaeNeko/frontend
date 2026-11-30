@@ -615,6 +615,10 @@ const zhCN = {
       tip1: '• 相同文件支持秒传，无需重复上传',
       tip2: '• 大文件自动分片上传，支持断点续传',
       tip3: '• 上传的文件将保存在您的个人空间',
+      // HIG 文件页（features/hig/files）补的几条：工具栏 / 行尾菜单的无障碍文案
+      refresh: '刷新',
+      moreActions: '更多操作',
+      segmentsLabel: '文件页分区',
     },
     webrtc: {
       guestTitle: '加入视频会议',
@@ -1295,6 +1299,10 @@ const enUS = {
       tip1: '• Same file supports instant upload',
       tip2: '• Large files are chunked with resume support',
       tip3: '• Uploaded files are stored in your personal space',
+      // HIG 文件页（features/hig/files）补的几条：工具栏 / 行尾菜单的无障碍文案
+      refresh: 'Refresh',
+      moreActions: 'More actions',
+      segmentsLabel: 'File page sections',
     },
     webrtc: {
       guestTitle: 'Join video meeting',
