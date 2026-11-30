@@ -3,8 +3,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MotionGlobalConfig } from 'motion/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { useAuthStore } from '@/features/auth/store/authStore'
-import { webrtcApi } from '../../api/webrtc'
-import VideoMeeting from '../VideoMeeting'
+import { webrtcApi } from '@/features/webrtc/api/webrtc'
+import VideoMeeting from '../VideoMeetingPage'
 
 /**
  * 加入房间时发给后端的 `avatar_url` 的**形状**。

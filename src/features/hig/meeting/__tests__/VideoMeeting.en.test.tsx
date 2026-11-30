@@ -3,8 +3,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MotionGlobalConfig } from 'motion/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { useAuthStore } from '@/features/auth/store/authStore'
-import { webrtcApi } from '../../api/webrtc'
-import VideoMeeting from '../VideoMeeting'
+import { webrtcApi } from '@/features/webrtc/api/webrtc'
+import VideoMeeting from '../VideoMeetingPage'
 
 /**
  * 英文界面下会议页是英文：报错页、权限引导、控制栏按钮的可读名称、媒体报错（parseMediaError）。
