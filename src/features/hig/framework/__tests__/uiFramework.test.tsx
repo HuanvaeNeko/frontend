@@ -1,11 +1,17 @@
 import { stubViewport } from '@/components/shell/__tests__/viewportStub'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { meta as uiLayoutMeta } from '@/app/routes/ui'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { RouterProvider, createMemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ProtectedRoute from '@/features/auth/components/ProtectedRoute'
 import { useAuthStore } from '@/features/auth/store/authStore'
+import { useChatStore } from '@/features/chat/store/chatStore'
+import { useFriendsStore } from '@/features/chat/store/friendsStore'
 import { useProfileStore } from '@/features/profile/store/profileStore'
+import { useSettingsStore } from '@/features/settings/store/settingsStore'
+import { useWSStore } from '@/store/wsStore'
+import type { PendingRequest } from '@/types/models'
 import { UI_ROUTES } from '../routes'
 import { UiRoot } from '../UiRoot'
 import { UiBootFallback, UiShell } from '../UiShell'
@@ -37,6 +43,19 @@ beforeEach(() => {
   localStorage.clear()
   useAuthStore.setState({ user: { user_id: 'u1', nickname: '测试' }, isAuthenticated: true, isRestoring: false, error: null })
   useProfileStore.setState({ profile: null, isLoading: false, error: null })
+  useChatStore.setState({ totalUnreadCount: 0 })
+  useFriendsStore.setState({ pendingRequests: [] })
+  useWSStore.setState({ connected: false })
+  useSettingsStore.setState({ theme: 'auto' })
+})
+
+const pendingRequest = (id: string): PendingRequest => ({
+  request_id: id,
+  request_user_id: `u-${id}`,
+  request_message: null,
+  request_time: '2026-01-01T00:00:00Z',
+  requester_nickname: `申请者 ${id}`,
+  requester_avatar_url: null,
 })
 
 describe('ProtectedRoute 的预览版选项', () => {
@@ -101,6 +120,10 @@ describe('UiBootFallback', () => {
     expect(boot.querySelector('.hig-boot-pane-list')).toBeNull()
     expect(boot.querySelector('.hig-boot-card')).toBeTruthy()
     expect(boot.querySelector('[data-testid="ui-content-column"]')).toBeTruthy()
+    // 手机标签栏的骨架也在这份标记里（显示与否交给 CSS）
+    expect(boot.querySelectorAll('.hig-boot-tabbar .hig-boot-tab')).toHaveLength(4)
+    expect(boot.querySelector('.hig-boot-tabbar-separator')).toBeTruthy()
+    expect(boot.querySelector('.hig-boot-tab-more')).toBeTruthy()
   })
 
   it('聊天页没选会话：列表骨架（侧栏 + 整页两份摆法）+ 真实空态；选了会话：气泡 + 输入栏骨架', () => {
@@ -140,7 +163,7 @@ describe('UiBootFallback', () => {
 })
 
 describe('UiShell', () => {
-  it('桌面：玻璃导航轨四项，当前页带 aria-current；列表栏按需出现', () => {
+  it('桌面：玻璃导航轨是八条真链接（能新标签打开），当前页带 aria-current；列表栏按需出现', () => {
     stubViewport(1280)
     renderAt('/app/chat', [
       {
@@ -154,25 +177,114 @@ describe('UiShell', () => {
     ])
     const rail = screen.getByTestId('ui-rail')
     expect(rail.className).toContain('hig-glass')
+    expect(rail.getAttribute('aria-label')).toBe('主导航')
+    expect(rail.querySelectorAll('a.hig-sidebar-rail-item')).toHaveLength(8)
     for (const label of ['消息', '联系人', 'AI 助手', '设置']) {
-      expect(screen.getByRole('button', { name: label }), label).toBeTruthy()
+      expect(screen.getByRole('link', { name: label }), label).toBeTruthy()
     }
-    expect(screen.getByRole('button', { name: '消息' }).getAttribute('aria-current')).toBe('page')
-    expect(screen.getByRole('button', { name: '联系人' }).getAttribute('aria-current')).toBeNull()
+    const chat = screen.getByRole('link', { name: '消息' })
+    expect(chat.getAttribute('href')).toBe(UI_ROUTES.chat)
+    expect(screen.getByRole('link', { name: '联系人' }).getAttribute('href')).toBe('/app/contacts')
+    expect(chat.getAttribute('aria-current')).toBe('page')
+    expect(chat.getAttribute('title')).toBe('消息')
+    expect(screen.getByRole('link', { name: '联系人' }).getAttribute('aria-current')).toBeNull()
     expect(screen.getByTestId('ui-list-column').className).toContain('hig-glass')
     expect(screen.getByTestId('ui-content-column').textContent).toBe('内容栏')
     expect(screen.queryByRole('tab')).toBeNull()
+    expect(screen.queryByTestId('ui-tabbar')).toBeNull()
     vi.unstubAllGlobals()
   })
 
-  it('手机：没有导航轨，底部标签栏四枚 tab', () => {
+  it('平板（800px）：导航 + 列表栏 + 内容三栏并排', () => {
+    stubViewport(800)
+    renderAt('/app/chat', [
+      {
+        path: '/app/chat',
+        element: (
+          <UiShell list={<div>列表栏</div>}>
+            <div>内容栏</div>
+          </UiShell>
+        ),
+      },
+    ])
+    expect(screen.getByTestId('ui-rail')).toBeTruthy()
+    expect(screen.getByTestId('ui-list-column').textContent).toBe('列表栏')
+    expect(screen.getByTestId('ui-content-column').textContent).toBe('内容栏')
+    expect(screen.queryByTestId('ui-tabbar')).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('手机：没有导航轨，底部标签栏四枚 tab（test id 稳定，供端到端用）', () => {
     stubViewport(390)
-    renderAt('/app/contacts', [{ path: '/app/contacts', element: <UiShell><div>联系人</div></UiShell> }])
+    const router = renderAt('/app/contacts', [
+      { path: '/app/contacts', element: <UiShell><div>联系人</div></UiShell> },
+      { path: '/app/chat', element: <UiShell><div>消息列表</div></UiShell> },
+    ])
     expect(screen.queryByTestId('ui-rail')).toBeNull()
+    const tabbar = screen.getByTestId('ui-tabbar')
+    expect(tabbar.tagName).toBe('NAV')
+    expect(tabbar.getAttribute('aria-label')).toBe('标签栏')
     const tabs = screen.getAllByRole('tab')
     expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual(['消息', '联系人', 'AI 助手', '设置'])
     expect(screen.getByRole('tab', { name: '联系人' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('tab', { selected: true }).textContent).toContain('联系人')
+    // 点标签走真导航
+    fireEvent.click(screen.getByRole('tab', { name: '消息' }))
+    expect(router.state.location.pathname).toBe('/app/chat')
+    expect(screen.getByText('消息列表')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: '消息' }).getAttribute('aria-selected')).toBe('true')
+    vi.unstubAllGlobals()
+  })
+
+  it('角标：消息 = 全部未读数、联系人 = 待处理好友申请；导航轨和标签栏各一份，test id 稳定', () => {
+    useChatStore.setState({ totalUnreadCount: 3 })
+    useFriendsStore.setState({ pendingRequests: [pendingRequest('r1'), pendingRequest('r2')] })
+    stubViewport(1280)
+    renderAt('/app/chat', [{ path: '/app/chat', element: <UiShell><div>内容</div></UiShell> }])
+    const rail = screen.getByTestId('ui-rail')
+    expect(within(rail).getByTestId('badge-chat').textContent).toContain('3')
+    expect(within(rail).getByTestId('badge-contacts').textContent).toContain('2')
+    // 角标长在链接里面：读屏念链接时把数字带上
+    expect(within(rail).getByTestId('badge-chat').closest('a')).toBe(screen.getByRole('link', { name: '消息' }))
+    cleanup()
+
+    stubViewport(390)
+    renderAt('/app/contacts', [{ path: '/app/contacts', element: <UiShell><div>联系人</div></UiShell> }])
+    const tabbar = screen.getByTestId('ui-tabbar')
+    expect(within(tabbar).getByTestId('badge-chat').textContent).toContain('3')
+    expect(within(tabbar).getByTestId('badge-contacts').textContent).toContain('2')
+    expect(within(tabbar).getByTestId('badge-chat').closest('[role="tab"]')?.getAttribute('aria-label')).toBe('消息')
+    // 超过 99 显示 99+；归零就不画
+    act(() => useChatStore.setState({ totalUnreadCount: 120 }))
+    expect(within(screen.getByTestId('ui-tabbar')).getByTestId('badge-chat').textContent).toContain('99+')
+    act(() => useChatStore.setState({ totalUnreadCount: 0 }))
+    expect(within(screen.getByTestId('ui-tabbar')).queryByTestId('badge-chat')).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('在线点：连上 WebSocket 时头像右下角有在线点，断开就没有', () => {
+    stubViewport(1280)
+    useWSStore.setState({ connected: true })
+    renderAt('/app/chat', [{ path: '/app/chat', element: <UiShell><div>内容</div></UiShell> }])
+    const avatarButton = screen.getByRole('button', { name: '个人资料' })
+    expect(within(avatarButton).getByTestId('ui-presence').querySelector('.hig-dot')).toBeTruthy()
+    expect(avatarButton.getAttribute('data-connected')).toBe('true')
+    act(() => useWSStore.setState({ connected: false }))
+    expect(within(screen.getByRole('button', { name: '个人资料' })).queryByTestId('ui-presence')).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('头像菜单里的主题三选一绑定 useSettingsStore，当前项打勾', async () => {
+    stubViewport(1280)
+    const setSetting = vi.fn()
+    useSettingsStore.setState({ theme: 'auto', setSetting })
+    renderAt('/app/chat', [{ path: '/app/chat', element: <UiShell><div>内容</div></UiShell> }])
+    fireEvent.click(screen.getByRole('button', { name: '个人资料' }))
+    expect((await screen.findByRole('menuitem', { name: /跟随系统/ })).textContent).toContain('✓')
+    expect(screen.getByRole('menuitem', { name: /深色/ }).textContent).not.toContain('✓')
+    expect(screen.getByRole('menuitem', { name: /浅色/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('menuitem', { name: /深色/ }))
+    expect(setSetting).toHaveBeenCalledWith('theme', 'dark')
     vi.unstubAllGlobals()
   })
 
@@ -195,5 +307,75 @@ describe('UiShell', () => {
     fireEvent.click(screen.getByRole('button', { name: '退出登录' }))
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1))
     vi.unstubAllGlobals()
+  })
+
+  it('手机会话页：标签栏收起、底部留白归零；回到列表页标签栏和留白都回来', async () => {
+    stubViewport(390)
+    const routes = [
+      { path: '/app/chat', element: <UiShell><div>列表</div></UiShell> },
+      { path: '/app/chat/:conversationId', element: <UiShell><div>会话</div></UiShell> },
+    ]
+    const router = renderAt('/app/chat/f-bob', routes)
+    const window = document.querySelector('.hig-window') as HTMLElement
+    expect(screen.getByTestId('ui-content-column').textContent).toBe('会话')
+    expect(screen.queryByTestId('ui-tabbar')).toBeNull()
+    expect(screen.queryByRole('tab')).toBeNull()
+    expect(window.getAttribute('data-tabbar')).toBe('hidden')
+    expect(window.style.getPropertyValue('--hig-tabbar-inset')).toBe('0px')
+    await act(async () => {
+      await router.navigate(UI_ROUTES.chat)
+    })
+    expect(screen.getByText('列表')).toBeTruthy()
+    expect(screen.getByTestId('ui-tabbar')).toBeTruthy()
+    expect(document.querySelector('.hig-window')?.getAttribute('data-tabbar')).toBeNull()
+    expect((document.querySelector('.hig-window') as HTMLElement).style.getPropertyValue('--hig-tabbar-inset')).toBe('84px')
+    vi.unstubAllGlobals()
+  })
+
+  it('手机「更多」：个人资料 / 主题 / 退出登录（先确认，复用现有登出流程）', async () => {
+    stubViewport(390)
+    const logout = vi.fn(async () => {})
+    const setSetting = vi.fn()
+    useAuthStore.setState({ logout })
+    useSettingsStore.setState({ theme: 'light', setSetting })
+    const router = renderAt('/app/chat', [
+      { path: '/app/chat', element: <UiShell><div>聊天</div></UiShell> },
+      { path: '/app/profile', element: <UiShell><div>资料页</div></UiShell> },
+    ])
+    expect(within(screen.getByTestId('ui-tabbar')).getByRole('button', { name: '更多功能' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '更多功能' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: '个人资料' }))
+    await waitFor(() => expect(screen.getByText('资料页')).toBeTruthy())
+    expect(router.state.location.pathname).toBe('/app/profile')
+    // 资料页上标签栏还在（只有会话页才收起）
+    fireEvent.click(screen.getByRole('button', { name: '更多功能' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /深色/ }))
+    expect(setSetting).toHaveBeenCalledWith('theme', 'dark')
+    fireEvent.click(screen.getByRole('button', { name: '更多功能' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: '退出登录' }))
+    expect(await screen.findByRole('alertdialog')).toBeTruthy()
+    expect(logout).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '退出登录' }))
+    await waitFor(() => expect(logout).toHaveBeenCalledTimes(1))
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('/app 布局的 meta', () => {
+  it('/app/* 是正式应用：不再带预览时代的 robots noindex，祖先的 meta 照常继承', () => {
+    const descriptors = uiLayoutMeta({
+      matches: [
+        {
+          meta: [
+            { name: 'robots', content: 'index,follow' },
+            { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+          ],
+        },
+      ],
+    } as unknown as Parameters<typeof uiLayoutMeta>[0]) ?? []
+    expect(descriptors).toHaveLength(2)
+    expect(descriptors).toContainEqual({ name: 'robots', content: 'index,follow' })
+    expect(descriptors).toContainEqual({ name: 'viewport', content: 'width=device-width, initial-scale=1' })
+    expect(descriptors.some((descriptor) => /noindex|nofollow|noarchive/.test(String((descriptor as { content?: unknown }).content)))).toBe(false)
   })
 })

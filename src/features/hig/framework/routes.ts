@@ -28,6 +28,13 @@ export const UI_ROUTES = {
 
 export const uiChatPath = chatPath
 
+/**
+ * 进 `/app` 时允许恢复为落点的路径前缀，和 `app-index.tsx` 的白名单一致。
+ * 只有这几个主页面记「上次访问路径」：资料页、授权页、会议页这类从通知或外链进来的页面，
+ * 不该在下次打开 `/app` 时又被翻出来。
+ */
+export const UI_RESTORE_PREFIXES: readonly string[] = [UI_ROUTES.chat, UI_ROUTES.contacts, UI_ROUTES.settings]
+
 /** 设置页默认落在「外观」。 */
 export const UI_DEFAULT_SETTINGS_SECTION = 'appearance' as const
 

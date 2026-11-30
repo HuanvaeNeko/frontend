@@ -167,7 +167,7 @@ export function ChatComposer({ disabled, wsConnected, sending, uploadProgress, o
     <div
       data-testid="composer"
       className="pointer-events-auto relative z-10 shrink-0 px-3 pt-2"
-      style={{ paddingBottom: fold === 'phone' ? 'calc(84px + env(safe-area-inset-bottom))' : 'var(--sp-3)' }}
+      style={{ paddingBottom: fold === 'phone' ? 'calc(var(--hig-tabbar-inset, 84px) + env(safe-area-inset-bottom))' : 'var(--sp-3)' }}
     >
       {wsConnected ? null : (
         <div data-testid="composer-offline" className="mb-1 flex items-center justify-center gap-1">
