@@ -1,6 +1,6 @@
 # 落地页与下载页：设计说明
 
-2026-11-30 重做。方向：和 `/ui` 预览版同一套语言——Apple HIG + Liquid Glass（见 [HIG_PREVIEW.md](./HIG_PREVIEW.md)），网站和产品一眼看出是一家。动画 / 图形库的分工沿用 [ANIMATION.md](./ANIMATION.md)。
+2026-11-30 重做。方向：和登录后的 `/app/*` 正式界面同一套语言——Apple HIG + Liquid Glass（见 [HIG_UI.md](./HIG_UI.md)），网站和产品一眼看出是一家。动画 / 图形库的分工沿用 [ANIMATION.md](./ANIMATION.md)。
 
 ## 首页
 
