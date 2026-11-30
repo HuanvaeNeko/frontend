@@ -84,8 +84,12 @@ test('发完消息焦点留在输入框，可以直接接着打；发送失败�
   const input = content(page).locator('textarea').first()
   await input.click()
   await page.keyboard.type('第一条')
+  // 上一条还在发的时候回车是不发的（旧界面也是这个语义），所以等第一条真的发完再发第二条；
+  // 机器慢的时候不等它，会把这条用例误判成「失败消息没有重试」。
+  const firstSent = page.waitForResponse((r) => r.url().includes('/api/messages') && r.request().method() === 'POST')
   await page.keyboard.press('Enter')
   await expect(content(page).getByText('第一条').first()).toBeVisible()
+  await firstSent
   await page.keyboard.type('xyz')
   await expect(input).toHaveValue('xyz')
 
