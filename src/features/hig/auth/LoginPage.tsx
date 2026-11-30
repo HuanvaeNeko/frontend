@@ -49,6 +49,8 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [userIdError, setUserIdError] = useState<string | null>(null)
   const [passwordError, setPasswordError] = useState<string | null>(null)
+  // 服务端报错和两个字段的校验提示共用一行固定高度的位置：出报错时卡片不变高，标题和输入框不跳。
+  const formError = error ?? userIdError ?? passwordError
 
   if (isAuthenticated) return <Navigate to={target} replace />
   if (isRestoring) {
@@ -91,7 +93,7 @@ export default function LoginPage() {
       alternate={{ text: authText.noAccount, label: t('auth.login.createAccount'), to: UI_ROUTES.auth.register }}
     >
       <form className="hig-auth-form" aria-label={t('auth.login.title')} onSubmit={handleSubmit} noValidate>
-        <AuthField label={t('auth.login.userId')} htmlFor="login-user" error={userIdError}>
+        <AuthField label={t('auth.login.userId')} htmlFor="login-user">
           <TextField
             id="login-user"
             name="user_id"
@@ -100,9 +102,11 @@ export default function LoginPage() {
             value={userId}
             onChange={(e) => setUserId(e.target.value)}
             disabled={busy || !hydrated}
+            aria-invalid={userIdError ? true : undefined}
+            aria-describedby={userIdError ? 'login-error' : undefined}
           />
         </AuthField>
-        <AuthField label={t('auth.login.password')} htmlFor="login-password" error={passwordError}>
+        <AuthField label={t('auth.login.password')} htmlFor="login-password">
           <div className="hig-auth-control">
             <TextField
               id="login-password"
@@ -113,18 +117,22 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               disabled={busy || !hydrated}
+              aria-invalid={passwordError ? true : undefined}
+              aria-describedby={passwordError ? 'login-error' : undefined}
             />
             <IconButton label={showPassword ? t('auth.login.hidePassword') : t('auth.login.showPassword')} onClick={() => setShowPassword((v) => !v)} disabled={busy}>
               <Glyph icon={showPassword ? EyeOff : Eye} size={17} />
             </IconButton>
           </div>
         </AuthField>
-        {error ? (
-          <p role="alert" className="hig-auth-note hig-auth-error">
-            <Glyph icon={TriangleExclamationPoint} size={17} />
-            {error}
-          </p>
-        ) : null}
+        <p role={formError ? 'alert' : undefined} id="login-error" aria-live="polite" className="hig-auth-note hig-auth-error hig-auth-error-slot">
+          {formError ? (
+            <>
+              <Glyph icon={TriangleExclamationPoint} size={17} />
+              {formError}
+            </>
+          ) : null}
+        </p>
         <AuthActions>
           <Button type="submit" variant="prominent" size="large" disabled={busy}>
             {busy ? text.signingIn : t('auth.login.submit')}

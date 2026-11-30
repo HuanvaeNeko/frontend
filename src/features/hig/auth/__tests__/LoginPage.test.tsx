@@ -59,8 +59,9 @@ describe('LoginPage', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: '登录' }))
 
+    // 两个字段的校验提示共用一行固定高度的报错位（出报错时卡片不跳）：先显示第一条，两个字段都标成无效
     expect(await screen.findByText('请输入用户 ID')).toBeInTheDocument()
-    expect(screen.getByText('请输入密码')).toBeInTheDocument()
+    expect(screen.getByLabelText('密码')).toHaveAttribute('aria-invalid', 'true')
     expect(login).not.toHaveBeenCalled()
   })
 

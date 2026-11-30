@@ -94,6 +94,11 @@
   gap: 6px;
   color: var(--sys-red);
 }
+/* 登录卡片里常驻的一行报错位：没报错时也占一行高，报错出现时布局不动 */
+.hig-auth-error-slot {
+  /* 17px 是报错行里图标的高度：行高比它小，不留够整行还会长高 */
+  min-height: max(var(--lh-footnote), 17px);
+}
 .hig-auth-success {
   display: inline-flex;
   align-items: center;
