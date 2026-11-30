@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import routes from '../../routes'
-import UiSettingsSectionRoute from '../ui.settings.$section'
+import UiSettingsSectionRoute, { loader as uiSettingsSectionLoader } from '../ui.settings.$section'
+import UiSettingsRoute, { loader as uiSettingsLoader } from '../ui.settings'
 
 interface RouteEntry { file: string; path?: string; index?: boolean; children?: RouteEntry[] }
 
@@ -91,21 +92,26 @@ describe('路由表：ui 布局承载 /app/*（HIG 界面）', () => {
     }
   })
 
-  it('ui.settings.$section.tsx 拒绝非法分区，回退到 appearance', () => {
-    // 变异实测：把 ui.settings.$section.tsx 里 `isSettingsSection(section)` 那道校验去掉，
-    // 本条红——非法 section（这里是 'nope'）不会被拦下，SettingsPage 会拿 'nope' 去查
-    // 分区表，undefined 当组件用，React 抛错/白屏，location 也不会变成 /app/settings/appearance。
-    // 目标分区用一个空元素接住：这里只测「非法分区被拦下并改道」，不让真的 SettingsPage
-    // 在没有 Provider 的环境里挂载（它会在后台拉 /api/session，留下未处理的网络错误）。
+  it.each([
+    ['没有分区名', '/app/settings', uiSettingsLoader],
+    ['非法分区', '/app/settings/nope', uiSettingsSectionLoader],
+  ])('设置路由 %s 时在 loader 里跳回 appearance（%s）', (_name, entry, loader) => {
+    // 变异实测：把校验去掉本条红——非法 section 不会被拦下，SettingsPage 会拿它去查
+    // 分区表，undefined 当组件用，React 抛错/白屏。改道发生在 loader（服务端整页请求也会跳），
+    // 不靠客户端 <Navigate>：那样 SSR 首帧是一张空页。
+    // 目标分区用一个空元素接住：这里只测「被拦下并改道」，不让真的 SettingsPage 在没有
+    // Provider 的环境里挂载（它会在后台拉 /api/session，留下未处理的网络错误）。
     const router = createMemoryRouter(
       [
-        { path: '/app/settings/:section', element: <UiSettingsSectionRoute /> },
+        { path: '/app/settings', loader, element: <UiSettingsRoute />, children: [{ path: ':section', loader: uiSettingsSectionLoader, element: <UiSettingsSectionRoute /> }] },
         { path: '/app/settings/appearance', element: <div data-testid="appearance-stub" /> },
       ],
-      { initialEntries: ['/app/settings/nope'] },
+      { initialEntries: [entry] },
     )
     render(<RouterProvider router={router} />)
-    expect(router.state.location.pathname).toBe('/app/settings/appearance')
-    expect(screen.getByTestId('appearance-stub')).toBeInTheDocument()
+    return waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app/settings/appearance')
+      expect(screen.getByTestId('appearance-stub')).toBeInTheDocument()
+    })
   })
 })

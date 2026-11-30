@@ -86,6 +86,7 @@ export interface UiBootFallbackProps {
 const RAIL_SLOTS = ['chat', 'contacts', 'ai', 'files', 'meeting', 'bots', 'miniapps', 'settings'] as const
 const BOOT_TAB_SLOTS = ['chat', 'contacts', 'ai', 'settings'] as const
 const LIST_ROWS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const
+// 两条「对方 · 窄」是一样的形状，所以 key 要带上序号。
 const BUBBLES = [
   { side: 'other', wide: true },
   { side: 'other', wide: false },
@@ -163,9 +164,9 @@ export function UiBootFallback({
                 <>
                   <div className="hig-boot-body hig-boot-body--chat">
                     <div className="hig-boot-bubbles">
-                      {BUBBLES.map((bubble) => (
+                      {BUBBLES.map((bubble, index) => (
                         <span
-                          key={`${bubble.side}-${bubble.wide ? 'w' : 'n'}`}
+                          key={`${index}-${bubble.side}-${bubble.wide ? 'w' : 'n'}`}
                           className={`hig-boot-bubble${bubble.side === 'own' ? ' hig-boot-bubble--own' : ''}${bubble.wide ? ' hig-boot-bubble--wide' : ''}`}
                         />
                       ))}
