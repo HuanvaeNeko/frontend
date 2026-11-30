@@ -78,6 +78,40 @@ describe('Menu', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
+  it('下方放不下时翻到触发器上方（聊天窗口底部的消息右键菜单）；放得下仍在下沿 + 6', () => {
+    // 触发器贴着视口底部：下沿 500，视口高 600；菜单高 120
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 460, bottom: 500, left: 100, right: 140, width: 40, height: 40, x: 100, y: 460, toJSON: () => ({}) } as DOMRect)
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.classList.contains('hig-menu') ? 120 : 0
+      },
+    })
+    vi.stubGlobal('innerHeight', 600)
+    const ui = (name: string) => (
+      <Host>
+        <Menu items={[{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }]} onSelect={vi.fn()}>
+          {({ toggle, triggerProps }) => (
+            <button type="button" {...triggerProps} onClick={toggle}>
+              {name}
+            </button>
+          )}
+        </Menu>
+      </Host>
+    )
+    const first = render(ui('贴底'))
+    fireEvent.click(screen.getByRole('button', { name: '贴底' }))
+    expect(screen.getByRole('menu').style.top).toBe('334px')
+    first.unmount()
+
+    // 视口够高：保持默认位置（触发器下沿 + 6）
+    vi.stubGlobal('innerHeight', 1000)
+    render(ui('宽松'))
+    fireEvent.click(screen.getByRole('button', { name: '宽松' }))
+    expect(screen.getByRole('menu').style.top).toBe('506px')
+    vi.unstubAllGlobals()
+  })
+
   it('点菜单外面关闭，不选中任何项', () => {
     const onSelect = vi.fn()
     render(

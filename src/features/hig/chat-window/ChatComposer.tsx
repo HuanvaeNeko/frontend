@@ -1,5 +1,6 @@
-import { ArrowUp, File, Film, Image, Paperclip, WifiOff } from 'lucide-react'
-import { type CSSProperties, type ChangeEvent, type ClipboardEvent, type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowUp, File, Film, Image, Paperclip, WifiOff, X } from 'lucide-react'
+import { type ChangeEvent, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type Ref, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { formatFileSize } from '@/api/storage'
 import { useShellFold } from '@/components/shell/useShellFold'
 import { useI18n } from '@/i18n/I18nProvider'
 import { Glyph, IconButton, LiquidGlass, Text } from '../design'
@@ -16,10 +17,17 @@ interface ChatComposerProps {
   disabled?: boolean
   wsConnected: boolean
   sending: boolean
-  /** 上传进度 0–100；不在上传时为 null */
+  /** 上传进度 0–100（多文件时按整批聚合）；不在上传时为 null */
   uploadProgress: number | null
   onSendText: (text: string) => Promise<boolean> | boolean
-  onSendFiles: (files: File[]) => void
+  /** 发送附件；返回没发出去的文件（留在 chips 里），不返回值视为全部成功 */
+  onSendFiles: (files: File[]) => File[] | Promise<File[]>
+  ref?: Ref<ChatComposerHandle>
+}
+
+/** 外层（ChatWindowPane）把拖进窗口的文件交给输入栏：和选择 / 粘贴一样先变成 chips，等用户点发送 */
+export interface ChatComposerHandle {
+  addFiles: (files: File[]) => void
 }
 
 type AttachKind = 'image' | 'video' | 'file'
@@ -30,17 +38,31 @@ const ATTACH_ITEMS: Array<{ id: AttachKind; labelKey: 'attachImage' | 'attachVid
   { id: 'file', labelKey: 'attachFile', icon: File },
 ]
 
+/** 同一个文件（名字 / 大小 / 修改时间都一样）重复选只算一次 */
+const fileKey = (file: File) => `${file.name}:${file.size}:${file.lastModified}`
+
+function attachIcon(file: File) {
+  if (file.type.startsWith('image/')) return Image
+  if (file.type.startsWith('video/')) return Film
+  return File
+}
+
 /**
  * 输入栏——这一页的 Liquid Glass 主角：底部浮着一条玻璃胶囊，里面是附件 / 自动增高的输入框 / 表情 / 发送。
- * 发送逻辑、IME 组合守卫、粘贴附件、上传进度全部照搬 Fluent 版；只是外观换成 iMessage 的输入条。
+ * 发送逻辑、IME 组合守卫、上传进度全部照搬 Fluent 版；只是外观换成 iMessage 的输入条。
  * Enter 发送、Shift+Enter 换行；未连接 WebSocket 时按钮禁用并给提示。
+ *
+ * 和 Fluent 版的一处差别：选择 / 粘贴 / 拖进来的文件不再立刻上传，先列在玻璃栏上方的 chips 里
+ * （可逐个移除），点发送才走 onSendFiles；没发出去的文件留在 chips 里。
  */
-export function ChatComposer({ disabled, wsConnected, sending, uploadProgress, onSendText, onSendFiles }: ChatComposerProps) {
+export function ChatComposer({ disabled, wsConnected, sending, uploadProgress, onSendText, onSendFiles, ref }: ChatComposerProps) {
   const { t } = useI18n()
   const text = useChatWindowText()
   const fold = useShellFold()
   const [value, setValue] = useState('')
   const [attachOpen, setAttachOpen] = useState(false)
+  const [attachments, setAttachments] = useState<File[]>([])
+  const [sendingFiles, setSendingFiles] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const composingRef = useRef(false)
   const attachRef = useRef<HTMLSpanElement>(null)
@@ -59,11 +81,40 @@ export function ChatComposer({ disabled, wsConnected, sending, uploadProgress, o
     else el.style.height = ''
   }, [value])
 
-  const canSend = !disabled && wsConnected && !sending && value.trim().length > 0
+  const hasAttachments = attachments.length > 0
+  const uploading = uploadProgress !== null
+  // 有附件也能发；正在传一批的时候不再接下一批
+  const canSend = !disabled && wsConnected && !sending && !sendingFiles && (value.trim().length > 0 || (hasAttachments && !uploading))
+
+  const addFiles = useCallback((incoming: File[]) => {
+    if (incoming.length === 0) return
+    setAttachments((prev) => {
+      const seen = new Set(prev.map(fileKey))
+      return [...prev, ...incoming.filter((file) => {
+        const key = fileKey(file)
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })]
+    })
+  }, [])
+
+  useImperativeHandle(ref, () => ({ addFiles }), [addFiles])
 
   const submit = async () => {
     const content = value.trim()
-    if (!content || !canSend) return
+    if (!canSend) return
+    if (hasAttachments) {
+      setSendingFiles(true)
+      try {
+        // 文件先发（上传 + 发消息），没发出去的留在 chips 里；输入框里的文字随后再发，顺序和用户看到的一致
+        const failed = await onSendFiles(attachments)
+        setAttachments(Array.isArray(failed) ? failed : [])
+      } finally {
+        setSendingFiles(false)
+      }
+    }
+    if (!content) return
     const ok = await onSendText(content)
     if (ok !== false) {
       setValue('')
@@ -95,14 +146,14 @@ export function ChatComposer({ disabled, wsConnected, sending, uploadProgress, o
   const pickFiles = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? [])
     event.target.value = ''
-    if (files.length > 0) onSendFiles(files)
+    addFiles(files)
   }
 
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = Array.from(event.clipboardData.files)
     if (files.length === 0) return
     event.preventDefault()
-    onSendFiles(files)
+    addFiles(files)
   }
 
   const clickInput = (kind: AttachKind) => {
@@ -134,6 +185,30 @@ export function ChatComposer({ disabled, wsConnected, sending, uploadProgress, o
           <div className="h-1 flex-1 overflow-hidden rounded-full" style={{ background: 'var(--fill)' }}>
             <div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, uploadProgress))}%`, background: 'var(--tint)' }} />
           </div>
+        </div>
+      ) : null}
+      {hasAttachments ? (
+        // 待发送的附件 chips：图标按 MIME 分图片 / 视频 / 文件，名字可截断、大小、移除；上传中不许移除
+        <div data-testid="composer-attachments" className="mb-1 flex flex-wrap gap-1.5">
+          {attachments.map((file) => (
+            <span
+              key={fileKey(file)}
+              data-testid={`composer-attachment-${file.name}`}
+              className="flex max-w-[min(260px,70vw)] items-center gap-1.5 rounded-full ps-2.5 pe-1"
+              style={{ background: 'var(--fill-secondary)' }}
+            >
+              <Glyph icon={attachIcon(file)} size={17} />
+              <span className="hig-truncate" title={file.name}>
+                {file.name}
+              </span>
+              <Text variant="caption" tone="secondary" className="shrink-0">
+                {formatFileSize(file.size)}
+              </Text>
+              <IconButton label={text.removeAttachment} data-testid={`composer-attachment-remove-${file.name}`} disabled={sendingFiles} onClick={() => setAttachments((prev) => prev.filter((f) => f !== file))}>
+                <Glyph icon={X} size={17} />
+              </IconButton>
+            </span>
+          ))}
         </div>
       ) : null}
       <LiquidGlass className="flex items-end gap-1 p-1.5" data-testid="composer-bar">

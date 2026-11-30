@@ -1,6 +1,7 @@
 // biome-ignore-all lint/suspicious/noArrayIndexKey: 卡片节点没有 id；卡片改版时整份内容随 rev 替换，不存在同一列表里的增删重排
 import { Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { Markdown } from '@/components/ui/markdown'
 import { messagesApi } from '@/features/chat/api/messages'
 import { CARD_MAX_DEPTH, type CardNode, cardChildren, cardNum, cardStr, isKnownCardNode, parseCard } from '@/features/chat/lib/card'
 import { useI18n } from '@/i18n/I18nProvider'
@@ -11,7 +12,7 @@ import { UiSpinner } from '../framework/panes'
 /**
  * 可交互卡片消息的 Apple HIG 版。节点语义、交互请求体、按钮状态机全部照搬
  * Fluent 版 CardMessageView（再往上是 `chat/components/message/card/CardMessage.tsx`）。
- * 有意简化的两处不变：`markdown` 节点按纯文本渲染；图表节点内联纯 SVG 画法，颜色换成 HIG 系统色。
+ * 有意简化的一处不变：图表节点内联纯 SVG 画法，颜色换成 HIG 系统色；`markdown` 节点复用旧版 Markdown 渲染器。
  */
 type FormValues = Record<string, string>
 type Press = (node: CardNode) => Promise<void>
@@ -67,7 +68,7 @@ export function CardMessageView({ messageUuid, content }: { messageUuid: string;
             <Glyph icon={Sparkles} size={17} />
           </span>
           <span className="min-w-0 truncate">
-            <Text variant="headline" style={{ fontSize: 14 }}>
+            <Text as="h3" variant="headline" style={{ fontSize: 14 }}>
               {cardStr(header.text)}
             </Text>
           </span>
@@ -110,12 +111,13 @@ function CardNodeView({ node, depth, form, setField, press }: { node: unknown; d
     case 'divider':
       return <hr style={{ border: 0, borderTop: '1px solid var(--separator)', margin: '2px 0' }} />
     case 'text':
-    case 'markdown':
       return (
         <Text variant="callout" className="whitespace-pre-wrap break-words">
           {cardStr(node.text)}
         </Text>
       )
+    case 'markdown':
+      return <Markdown className="hig-markdown">{cardStr(node.text)}</Markdown>
     case 'heading': {
       const level = node.level === 1 ? 15 : 14
       return (

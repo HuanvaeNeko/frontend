@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { Download, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '@/i18n/I18nProvider'
 import { Glyph, HigPortal, IconButton, LiquidGlass, Text } from '../design'
@@ -10,18 +10,23 @@ type PreviewState = { status: 'loading' } | { status: 'ready'; src: string } | {
 interface ImageMessageProps {
   message: ChatMessage
   conversationType: 'friend' | 'group'
+  /** 灯箱里的下载按钮（走 ChatWindowPane.handleDownload） */
+  onDownload?: () => void
+  /** 右键菜单「预览」每点一次 +1：作为打开灯箱的信号（缩略图加载完才会响应） */
+  previewToken?: number
 }
 
 /**
  * 图片消息：气泡里直接放圆角缩略图（iMessage 风格，不再套内边距），
- * 点击打开全屏灯箱——用 LiquidGlass 做面板、Escape / 点遮罩关闭，关闭后焦点回到缩略图。
+ * 点击打开全屏灯箱——用 LiquidGlass 做面板、Escape / 点遮罩关闭，关闭后焦点回到缩略图；灯箱右上有下载。
+ * alt 固定用「图片」这个词（和旧版 / e2e 一致），不拿文件名当替代文本。
  */
-export function ImageMessage({ message, conversationType }: ImageMessageProps) {
+export function ImageMessage({ message, conversationType, onDownload, previewToken = 0 }: ImageMessageProps) {
   const { t } = useI18n()
   const text = useChatWindowText()
   const [preview, setPreview] = useState<PreviewState>({ status: 'loading' })
   const [open, setOpen] = useState(false)
-  const alt = message.message_content
+  const alt = t('chat.window.image')
 
   useEffect(() => {
     let alive = true
@@ -38,6 +43,11 @@ export function ImageMessage({ message, conversationType }: ImageMessageProps) {
       alive = false
     }
   }, [message, conversationType])
+
+  // 右键菜单「预览」：缩略图已经加载好就直接开灯箱
+  useEffect(() => {
+    if (previewToken > 0 && preview.status === 'ready') setOpen(true)
+  }, [previewToken, preview.status])
 
   if (preview.status === 'loading') {
     return (
@@ -63,7 +73,7 @@ export function ImageMessage({ message, conversationType }: ImageMessageProps) {
       <button
         type="button"
         className="block cursor-zoom-in overflow-hidden rounded-[var(--r-bubble)] border-0 bg-transparent p-0"
-        aria-label={`${text.openImage}: ${alt}`}
+        aria-label={`${text.openImage}: ${message.message_content}`}
         onClick={() => setOpen(true)}
       >
         <img
@@ -74,7 +84,7 @@ export function ImageMessage({ message, conversationType }: ImageMessageProps) {
           className="block max-h-[240px] max-w-[240px] w-full object-cover"
         />
       </button>
-      {open ? <ImageLightbox src={preview.src} alt={alt} onClose={() => setOpen(false)} /> : null}
+      {open ? <ImageLightbox src={preview.src} alt={alt} onClose={() => setOpen(false)} onDownload={onDownload} /> : null}
     </>
   )
 }
@@ -83,15 +93,17 @@ interface ImageLightboxProps {
   src: string
   alt: string
   onClose: () => void
+  onDownload?: () => void
 }
 
-function ImageLightbox({ src, alt, onClose }: ImageLightboxProps) {
+function ImageLightbox({ src, alt, onClose, onDownload }: ImageLightboxProps) {
+  const { t } = useI18n()
   const text = useChatWindowText()
   const closeRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    closeRef.current?.querySelector('button')?.focus()
+    closeRef.current?.querySelector<HTMLElement>('[data-testid="image-lightbox-close"]')?.focus()
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
     }
@@ -114,8 +126,13 @@ function ImageLightbox({ src, alt, onClose }: ImageLightboxProps) {
       >
         <LiquidGlass as="div" radius={28} className="relative flex flex-col overflow-hidden" role="dialog" aria-modal="true" aria-label={alt}>
           <img src={src} alt={alt} draggable={false} className="block min-h-0 object-contain" style={{ maxWidth: '90vw', maxHeight: '90vh' }} />
-          <div ref={closeRef} className="absolute right-3 top-3">
-            <IconButton variant="glass" label={text.close} onClick={onClose}>
+          <div ref={closeRef} className="absolute right-3 top-3 flex gap-2">
+            {onDownload ? (
+              <IconButton variant="glass" label={t('chat.window.download')} data-testid="image-lightbox-download" onClick={onDownload}>
+                <Glyph icon={Download} />
+              </IconButton>
+            ) : null}
+            <IconButton variant="glass" label={text.close} data-testid="image-lightbox-close" onClick={onClose}>
               <Glyph icon={X} />
             </IconButton>
           </div>
