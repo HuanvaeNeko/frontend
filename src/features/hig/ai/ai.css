@@ -1,0 +1,356 @@
+/* AI 助手页（HIG）：左侧会话栏（面板内）+ 右侧对话，底部悬浮的 Liquid Glass 输入条（iMessage 风格）。 */
+
+.hig-ai {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+}
+
+/* 会话栏：宽屏是面板里的一列；手机上是覆盖在对话上的抽屉 */
+.hig-ai-sessions {
+  position: relative;
+  z-index: 10;
+  width: 240px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: 10px 10px 12px;
+  background: var(--bg-grouped);
+  border-right: 0.5px solid var(--separator);
+}
+
+.hig-ai-sessions[data-overlay='true'] {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: min(280px, 85vw);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+}
+
+/* 手机上会话抽屉展开时，后面的对话盖一层点击关闭的遮罩 */
+.hig-ai-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  border: 0;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.22);
+  cursor: default;
+}
+
+.hig-ai-sessions-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 2px 4px 4px;
+}
+
+.hig-ai-session-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px;
+}
+
+.hig-ai-session {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 12px;
+}
+
+.hig-ai-session[data-selected='true'] {
+  background: color-mix(in srgb, var(--tint) 14%, transparent);
+}
+
+.hig-ai-session-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-height: 46px;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.hig-ai-session-title {
+  max-width: 100%;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hig-ai-session[data-selected='true'] .hig-ai-session-title {
+  font-weight: 600;
+}
+
+.hig-ai-session-time {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--label-secondary);
+}
+
+/* 桌面：删除按钮悬停才出现；触屏：一直显示 */
+.hig-ai-session-delete {
+  color: var(--label-secondary);
+}
+
+@media (hover: hover) {
+  .hig-ai-session-delete {
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease-standard);
+  }
+
+  .hig-ai-session:hover .hig-ai-session-delete,
+  .hig-ai-session-delete:focus-visible {
+    opacity: 1;
+  }
+}
+
+/* 对话区 */
+.hig-ai-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.hig-ai-heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hig-ai-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hig-ai-subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hig-ai-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-4) var(--layout-margin) 128px;
+}
+
+.hig-ai-empty {
+  display: flex;
+  min-height: 100%;
+  padding-bottom: 96px;
+}
+
+.hig-ai-empty .hig-pane-body {
+  padding-bottom: 0;
+}
+
+.hig-ai-thread {
+  max-width: 800px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hig-ai-msg {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.hig-ai-msg[data-role='user'] {
+  justify-content: flex-end;
+}
+
+.hig-ai-msg-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tint);
+  color: #fff;
+}
+
+.hig-ai-msg-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: min(80%, 560px);
+  min-width: 0;
+}
+
+.hig-ai-msg[data-role='user'] .hig-ai-msg-stack {
+  align-items: flex-end;
+}
+
+.hig-ai-msg .hig-bubble {
+  max-width: 100%;
+}
+
+.hig-ai-msg-meta {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--label-tertiary);
+  padding: 0 6px;
+}
+
+.hig-ai-thinking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 36px;
+  color: var(--label-secondary);
+}
+
+.hig-ai-error {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  align-self: center;
+  width: 100%;
+  max-width: 560px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--sys-red) 12%, transparent);
+  color: var(--sys-red);
+}
+
+.hig-ai-error-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hig-ai-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+
+/* 悬浮输入条 */
+.hig-ai-composer-form {
+  width: 100%;
+  max-width: 800px;
+  pointer-events: auto;
+}
+
+.hig-ai-composer-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0 var(--layout-margin) calc(10px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.hig-ai-composer {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 800px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 6px 6px 6px 16px;
+  color: var(--glass-label);
+}
+
+.hig-ai-composer textarea.hig-field {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  max-height: 118px;
+  padding: 7px 0;
+  background: transparent;
+  color: inherit;
+  font-size: var(--fs-body);
+  line-height: 22px;
+  border-radius: 0;
+}
+
+.hig-ai-composer textarea.hig-field:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.hig-ai-composer textarea.hig-field::placeholder {
+  color: var(--glass-label-secondary);
+}
+
+.hig-ai-composer .hig-icon-btn[data-variant='prominent'] {
+  flex: none;
+}
+
+.hig-ai-count {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--label-tertiary);
+  pointer-events: none;
+}
+
+.hig-ai-config {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.hig-ai-new-session {
+  width: 100%;
+}
+
+@media (max-width: 767px) {
+  .hig-ai-sessions {
+    border-right: 0;
+  }
+
+  .hig-ai-msg-stack {
+    max-width: 85%;
+  }
+
+  /* 手机上输入条要浮在壳的标签栏（固定在底部 10px，高 62px）上面 */
+  .hig-ai-composer-wrap {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+
+  .hig-ai-scroll {
+    padding-bottom: 190px;
+  }
+
+  .hig-ai-empty {
+    padding-bottom: 120px;
+  }
+}
