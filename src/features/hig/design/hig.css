@@ -828,6 +828,8 @@ a.hig-row:hover {
 .hig[data-theme='dark'] .hig-bubble {
   background: var(--sys-gray5);
 }
+/* 自己的气泡在暗色下依旧是 tint 色（iMessage 的习惯），上面的暗色规则选择器更具体，这里要同级压回去 */
+.hig[data-theme='dark'] .hig-bubble[data-own='true'],
 .hig-bubble[data-own='true'] {
   background: var(--tint);
   color: #fff;

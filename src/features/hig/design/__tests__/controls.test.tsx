@@ -27,6 +27,27 @@ describe('LiquidGlass', () => {
   })
 })
 
+describe('LiquidGlass 透镜', () => {
+  it('降低透明度时一律不挂透镜（哪怕浏览器支持 url() 滤镜）', () => {
+    // 正向路径要真的画位移图（canvas 2d），happy-dom 画不了，这里只验被拦下的那一半；正向效果走浏览器走查。
+    const originalSupports = globalThis.CSS?.supports
+    Object.defineProperty(globalThis, 'CSS', { configurable: true, writable: true, value: { supports: () => true } })
+    try {
+      const { container } = render(
+        <div className="hig" data-reduce-transparency="true">
+          <LiquidGlass lens data-testid="glass">
+            内容
+          </LiquidGlass>
+        </div>,
+      )
+      expect(container.querySelector('svg')).toBeNull()
+      expect(screen.getByTestId('glass').style.backdropFilter).toBe('')
+    } finally {
+      Object.defineProperty(globalThis, 'CSS', { configurable: true, writable: true, value: originalSupports ? { supports: originalSupports } : undefined })
+    }
+  })
+})
+
 describe('按钮', () => {
   it('实色按钮把样式写进 data-style；玻璃按钮本身就是 .hig-glass', () => {
     render(

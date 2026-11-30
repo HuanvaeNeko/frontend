@@ -75,6 +75,12 @@ interface LensResult {
 
 const NO_LENS: LensResult = { style: undefined, svg: null }
 
+/** 降低透明度时不做透镜：位移本身也是一种透明效果，系统要求实色就全实色。 */
+function lensBlocked(): boolean {
+  if (typeof document !== 'undefined' && document.querySelector('.hig')?.getAttribute('data-reduce-transparency') === 'true') return true
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-transparency: reduce)').matches
+}
+
 /**
  * 给元素配一个按尺寸定制的透镜滤镜。
  * 不支持 `backdrop-filter: url()` 的浏览器原样返回空，元素就用 CSS 里的普通玻璃。
@@ -83,7 +89,7 @@ export function useLens(enabled: boolean, depth: number, ref: React.RefObject<HT
   const id = useId().replace(/[^a-zA-Z0-9]/g, '')
   const filterId = `hig-lens-${id}`
   const [supported] = useState(
-    () => typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('backdrop-filter', `url(#${filterId})`),
+    () => typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('backdrop-filter', `url(#${filterId})`) && !lensBlocked(),
   )
   const [size, setSize] = useState({ width: 0, height: 0, radius: 0 })
   const [mapUrl, setMapUrl] = useState<string | null>(null)
