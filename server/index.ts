@@ -12,6 +12,7 @@ import type { ServerBuild } from 'react-router'
 // 消除这个隐患。
 import { filterSensitiveData } from '../src/config/filterSensitiveData'
 import { withHtmlCacheHeaders } from './htmlCacheHeaders'
+import { compressedStaticResponse, withCompressedBody } from './compression'
 import {
   type UpstreamPump,
   type WsFrame,
@@ -170,12 +171,12 @@ const server = Bun.serve<WsData>({
     if (url.pathname === '/sw.js') {
       const file = Bun.file('build/client/sw.js')
       if (await file.exists()) {
-        return withSecurityHeaders(new Response(file, {
-          headers: {
+        return withSecurityHeaders(
+          await compressedStaticResponse(request, file, {
             'Content-Type': 'application/javascript',
             'Cache-Control': 'no-cache, no-store, must-revalidate',
-          },
-        }))
+          }, url.pathname),
+        )
       }
     }
 
@@ -183,9 +184,11 @@ const server = Bun.serve<WsData>({
     if (url.pathname.startsWith('/assets/')) {
       const file = Bun.file(`build/client${url.pathname}`)
       if (await file.exists()) {
-        return withSecurityHeaders(new Response(file, {
-          headers: { 'Cache-Control': 'public, max-age=31536000, immutable' },
-        }))
+        // 按 Accept-Encoding 压缩（结果按部署缓存，见 ./compression.ts）：边缘到源站这一段
+        // 和不经边缘的直连都少传三分之二。
+        return withSecurityHeaders(
+          await compressedStaticResponse(request, file, { 'Cache-Control': 'public, max-age=31536000, immutable' }, url.pathname),
+        )
       }
     }
 
@@ -194,7 +197,7 @@ const server = Bun.serve<WsData>({
     if (!BFF_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
       const publicFile = Bun.file(`build/client${url.pathname}`)
       if (url.pathname !== '/' && (await publicFile.exists())) {
-        return withSecurityHeaders(new Response(publicFile))
+        return withSecurityHeaders(await compressedStaticResponse(request, publicFile, {}, url.pathname))
       }
     }
 
@@ -207,7 +210,9 @@ const server = Bun.serve<WsData>({
     // 静态文件 / 健康检查在前面各自 return；走 handler 的 BFF 路由（如 /api/session）
     // 返回 JSON 且带 Set-Cookie，会被 withHtmlCacheHeaders 的条件全部过滤掉。
     const response = await handler(request)
-    return withSecurityHeaders(withHtmlCacheHeaders(request.method, url.pathname, response))
+    // 顺序：缓存头 → 安全头 → 压缩。压缩放在最后，因为它会整段读走 body 再换一个新 Response，
+    // 前两步加的头都要原样带到新 Response 上。
+    return withCompressedBody(request, withSecurityHeaders(withHtmlCacheHeaders(request.method, url.pathname, response)))
   },
   websocket: {
     open(ws) {

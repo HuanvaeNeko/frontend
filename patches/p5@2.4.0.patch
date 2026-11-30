@@ -1,0 +1,37 @@
+diff --git a/dist/fes-Dwprq5RO.js b/dist/fes-Dwprq5RO.js
+index f3fde8008461d5f27321538c3f21286e1a6db548..ab79f08065a0c95a464f01db840622317951b225 100644
+--- a/dist/fes-Dwprq5RO.js
++++ b/dist/fes-Dwprq5RO.js
+@@ -77,27 +77,11 @@ TL.addTranslations([
+ const defaultLanguage = navigator.language;
+ const localStorageAvailable = storageAvailable("localStorage");
+ const localTranslation = localStorageAvailable ? window.localStorage.getItem(`${defaultLanguage}-${VERSION}`) : null;
+-let translationPromise = new Promise(async (resolve) => {
+-	if (localTranslation) {
+-		TL.addTranslations(defaultLanguage, JSON.parse(localTranslation));
+-		resolve();
+-	} else try {
+-		let translationResponse = await fetch(`./${defaultLanguage}.json`);
+-		if (!translationResponse.ok) throw new Error("Cannot reach local file");
+-		const translation = await translationResponse.json();
+-		TL.addTranslations(defaultLanguage, translation);
+-		if (localStorageAvailable) window.localStorage.setItem(`${defaultLanguage}-${VERSION}`, JSON.stringify(translation));
+-	} catch {
+-		try {
+-			let translationResponse = await fetch(`https://cdn.jsdelivr.net/npm/p5@${VERSION}/translations/${defaultLanguage}/extracted.json`);
+-			if (!translationResponse.ok) throw new Error("Cannot reach CDN file");
+-			const translation = await translationResponse.json();
+-			TL.addTranslations(defaultLanguage, translation);
+-			if (localStorageAvailable) window.localStorage.setItem(`${defaultLanguage}-${VERSION}`, JSON.stringify(translation));
+-		} catch {}
+-	} finally {
+-		resolve();
+-	}
++// huanvae patch: 上游在模块求值时会先请求 ./{language}.json，失败后再去 cdn.jsdelivr.net 拉错误文案的翻译。
++// 那是页面之外的第三方请求，还会在控制台留下两条 404。英文文案已经内建在上面，这里只保留 localStorage 命中的分支。
++let translationPromise = new Promise((resolve) => {
++	if (localTranslation) TL.addTranslations(defaultLanguage, JSON.parse(localTranslation));
++	resolve();
+ });
+ var FES = class FES {
+ 	static languageCode = navigator.languages;

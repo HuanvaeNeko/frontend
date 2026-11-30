@@ -1,0 +1,145 @@
+/*
+ * 设置：macOS「系统设置」的布局——左侧分类栏（不透明、嵌在内容面板里）+ 右侧大标题与分组卡片。
+ * 这里没有玻璃：面板本身是内容层，卡片用标准的 .hig-section 材质。
+ */
+.hig-settings {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.hig-settings-nav {
+  width: 236px;
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  background: var(--bg-grouped);
+  border-right: 0.5px solid var(--separator);
+  overflow-y: auto;
+}
+.hig-settings-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px 12px;
+  margin-bottom: 6px;
+  border: 0;
+  border-bottom: 0.5px solid var(--separator);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.hig-settings-account:hover {
+  background: var(--fill-quaternary);
+}
+.hig-settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  font-size: var(--fs-title3);
+  line-height: var(--lh-title3);
+  font-weight: 500;
+  text-align: left;
+  cursor: default;
+}
+.hig-settings-nav-item:hover {
+  background: var(--fill-quaternary);
+}
+.hig-settings-nav-item[aria-current='page'] {
+  background: var(--tint);
+  color: #fff;
+}
+.hig-settings-nav-item[aria-current='page'] .hig-row-icon {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.hig-settings-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.hig-settings-header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 14px var(--layout-margin) 6px;
+}
+.hig-settings-header .hig-title1 {
+  font-size: 28px;
+  line-height: 32px;
+}
+.hig-settings-header .hig-settings-header-flex {
+  flex: 1;
+}
+.hig-settings-column {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding-bottom: var(--sp-6);
+}
+
+/* 右侧是分段控件的行：窄屏放不下时控件换到下一行铺满 */
+.hig-settings-segment-row {
+  flex-wrap: wrap;
+}
+
+/* 分组卡片里的状态行（加载中 / 出错重试 / 空列表） */
+.hig-settings-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 10px 16px 12px;
+  font-size: var(--fs-footnote);
+  line-height: var(--lh-footnote);
+  color: var(--label-secondary);
+}
+
+/* 音量滑块：设计系统没有 Slider 基元，用原生 range + 系统色 */
+.hig-range {
+  width: 160px;
+  max-width: 38vw;
+  accent-color: var(--tint);
+  margin: 0;
+}
+
+@media (max-width: 767px) {
+  .hig-settings-nav {
+    display: none;
+  }
+  .hig-settings-body {
+    /* 底部给悬浮的标签栏让位 */
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+  .hig-settings-segment-row .hig-row-accessory {
+    flex: 0 0 100%;
+    margin-left: 0;
+    margin-top: var(--sp-2);
+  }
+  .hig-settings-segment-row .hig-segmented {
+    display: flex;
+    width: 100%;
+  }
+  .hig-range {
+    max-width: 32vw;
+  }
+}

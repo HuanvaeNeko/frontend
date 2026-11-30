@@ -9,8 +9,18 @@ import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n/I18nProvider'
 import { DEFAULT_AUTHENTICATED_ROUTE, DEFAULT_UNAUTHENTICATED_ROUTE } from '@/lib/routes'
 
-interface ProtectedRouteProps {
+/**
+ * 三个可选项都是给 `/ui` 预览版准备的：默认值就是现网原来的行为，不传即零变化。
+ * 不另写一份守卫，是因为「双跳」那套时序（见下）只该有一个实现。
+ */
+export interface ProtectedRouteProps {
   children: React.ReactNode
+  /** 未登录时跳去的登录页；默认 `/app/login`。 */
+  unauthenticatedRoute?: string
+  /** 等 BFF 回话时的占位；默认 `<SimpleLoading />`。 */
+  fallback?: React.ReactNode
+  /** 502 / 网络失败时的错误界面，拿到「重试」回调；默认是 shadcn 按钮那一版。 */
+  renderError?: (retry: () => void) => React.ReactNode
 }
 
 /**
@@ -65,7 +75,7 @@ interface ProtectedRouteProps {
  * `useRouter()` 的引用稳定性见 `lib/navigation.ts`（`be14018` 修的那个无限
  * 循环）——这里把 `router` 放进依赖数组是安全的，不需要绕开它。
  */
-export default function ProtectedRoute({ children }: ProtectedRouteProps) {
+export default function ProtectedRoute({ children, unauthenticatedRoute, fallback, renderError }: ProtectedRouteProps) {
   const { t } = useI18n()
   const router = useRouter()
   const location = useLocation()
@@ -98,14 +108,16 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
       // getState() 读、不订阅：读完即清，不会因为清掉它再触发一次这个 effect。
       const signedOutByUser = useAuthStore.getState().consumeSignedOutByUser()
       const current = `${location.pathname}${location.search}`
+      const loginRoute = unauthenticatedRoute ?? DEFAULT_UNAUTHENTICATED_ROUTE
       const target = signedOutByUser || current === DEFAULT_AUTHENTICATED_ROUTE
-        ? DEFAULT_UNAUTHENTICATED_ROUTE
-        : `${DEFAULT_UNAUTHENTICATED_ROUTE}?next=${encodeURIComponent(current)}`
+        ? loginRoute
+        : `${loginRoute}?next=${encodeURIComponent(current)}`
       router.replace(target)
     }
   }, [isAuthenticated, isRestoring, error, router, location.pathname, location.search])
 
   if (error && !isRestoring && !isAuthenticated) {
+    if (renderError) return <>{renderError(() => void restoreSession())}</>
     return (
       <div className="fixed inset-0 bg-background flex items-center justify-center z-50">
         <div className="text-center space-y-4 px-4">
@@ -117,7 +129,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   }
 
   if (!isAuthenticated) {
-    return <SimpleLoading />
+    return <>{fallback ?? <SimpleLoading />}</>
   }
 
   return <div className="h-full overflow-hidden">{children}</div>

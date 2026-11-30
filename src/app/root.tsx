@@ -21,6 +21,7 @@ import { APP_LANGUAGE_COOKIE, localeFromCookieHeader } from '@/i18n/serverLocale
 import { I18nProvider } from '@/i18n/I18nProvider'
 import globalsHref from '@/styles/globals.css?url'
 import { themeInitScript } from './themeInitScript'
+import { sessionPrefetchScript } from '@/features/auth/api/sessionPrefetch'
 
 /** `app-language` cookie 的属性与 `app-theme` 一致：一年、SameSite Lax、全站路径 */
 const LANGUAGE_COOKIE_OPTIONS = { expires: 365, sameSite: 'Lax', path: '/' } as const
@@ -199,6 +200,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <ServiceWorkerUpdater />
         </I18nProvider>
         <ScrollRestoration />
+        {/* 会话预取脚本：内容为模块内的静态字面量，不含任何用户输入。它和主题脚本一样必须在
+            入口脚本之前执行——否则等 React 水合完再发这一问，外壳要多等一整个往返。 */}
+          {/* biome-ignore lint/security/noDangerouslySetInnerHtml: 内容是上面导出的常量脚本，没有任何用户输入 */}
+        <script dangerouslySetInnerHTML={{ __html: sessionPrefetchScript }} />
         <Scripts />
       </body>
     </html>

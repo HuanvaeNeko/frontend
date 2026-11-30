@@ -2,12 +2,18 @@ import { useEffect, useRef } from 'react'
 import { usePathname } from '@/lib/navigation'
 import { useSettingsStore } from '@/features/settings/store/settingsStore'
 import type { BackdropVariant } from './backdropScene'
+import { backdropBlockedByDevice } from '@/lib/deviceCapability'
+
+// 判断逻辑搬去了 lib/deviceCapability（p5.js 生成图也要用），这里转出来保持原有导入路径可用
+export { backdropBlockedByDevice }
 
 const APP_ROUTE_PREFIX = '/app'
 
 function backdropVariant(pathname: string, particleBackground: boolean): BackdropVariant | null {
   if (pathname === '/') return 'landing'
   if (pathname.startsWith(APP_ROUTE_PREFIX)) return 'app'
+  // HIG 2 预览版（/ui）走微软的那套层级与留白，不叠粒子背景：这层装饰只属于经典界面。
+  if (pathname === '/ui' || pathname.startsWith('/ui/')) return null
   return particleBackground ? 'other' : null
 }
 
@@ -19,26 +25,6 @@ function whenIdle(cb: () => void): () => void {
   }
   const id = window.setTimeout(cb, 200)
   return () => window.clearTimeout(id)
-}
-
-/** Navigator 上三个还没进 lib.dom 的字段 */
-type DeviceNavigator = Navigator & {
-  connection?: { saveData?: boolean }
-  deviceMemory?: number
-}
-
-/**
- * 受限设备不加载 three（backdropScene chunk 538 KB，加上 WebGL 渲染对这些设备是纯负担）：
- * - 省流量模式（Save-Data）；
- * - `navigator.deviceMemory` 存在且小于 4 GB（Chrome / Android 上有，iOS / 桌面 Safari 没有 → 不拦）；
- * - 小屏触屏：粗指针（手机 / 平板）且视口宽度小于 1024。
- * 三个条件任一命中就不加载场景；外壳 div 照常渲染，层叠与遮罩透明度不变。
- */
-export function backdropBlockedByDevice(nav: DeviceNavigator = navigator, win: Window = window): boolean {
-  if (nav.connection?.saveData === true) return true
-  if (typeof nav.deviceMemory === 'number' && nav.deviceMemory < 4) return true
-  if (win.matchMedia('(pointer: coarse)').matches && win.innerWidth < 1024) return true
-  return false
 }
 
 /**
