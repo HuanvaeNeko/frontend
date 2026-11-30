@@ -33,20 +33,24 @@ async function fakeSend(body: Record<string, unknown>) {
   expect(res.ok, '/__test/send 失败').toBeTruthy()
 }
 
-const list = (page: Page) => page.getByTestId('list-column')
-const content = (page: Page) => page.getByTestId('content-column')
+const list = (page: Page) => page.getByTestId('ui-list-column')
+const content = (page: Page) => page.getByTestId('ui-content-column')
 /** 会话卡片（名字所在的那一整张卡）的文字 */
 const cardText = (page: Page, name: string | RegExp) =>
   list(page).getByText(name).first().locator('xpath=ancestor::*[self::a or self::button or @role="button"][1]').innerText()
-const scroller = (page: Page) => content(page).locator('div.overflow-y-auto').filter({ has: page.locator('[data-message-uuid]') }).first()
+const scroller = (page: Page) => content(page).getByTestId('message-scroll-container')
+/** 导航轨「消息」上的未读角标 */
+const navBadge = (page: Page) => page.getByTestId('ui-rail').getByTestId('badge-chat')
 
 test('会话列表页（没打开任何会话）也收得到 WS：连接时的未读摘要与之后的新消息都更新卡片和角标', async ({ page, context }) => {
   await loginAs(context, 'alice')
   await page.goto('/app/chat')
 
   // 连接时的 unread_summary：鲍勃 3 条未读、最后一条「晚上一起吃饭吗」
-  await expect.poll(() => cardText(page, '鲍勃')).toMatch(/晚上一起吃饭吗[\s\S]*3/)
-  const badge = page.getByRole('link', { name: '消息' })
+  // HIG 的卡片里未读数排在预览前面，两件事分开看
+  await expect.poll(() => cardText(page, '鲍勃')).toContain('晚上一起吃饭吗')
+  await expect.poll(() => cardText(page, '鲍勃')).toMatch(/3\s*条未读/)
+  const badge = navBadge(page)
   await expect(badge).toContainText(/\d+/)
   const before = Number((await badge.innerText()).match(/\d+/)?.[0])
 
@@ -74,7 +78,7 @@ test('快速切换会话不串台：上一个会话的历史晚到，也不会�
   await expect(content(page).getByText('晚上一起吃饭吗？🍜')).toHaveCount(0)
 })
 
-test('发完消息焦点留在输入框，可以直接接着打；发送失败把原文放回输入框', async ({ page, context }) => {
+test('发完消息焦点留在输入框，可以直接接着打；发送失败那条留在气泡里带「重试」，原文不丢', async ({ page, context }) => {
   await loginAs(context, 'alice')
   await page.goto('/app/chat/f-carol')
   const input = content(page).locator('textarea').first()
@@ -94,7 +98,14 @@ test('发完消息焦点留在输入框，可以直接接着打；发送失败�
   await input.click()
   await page.keyboard.type('这条会失败')
   await page.keyboard.press('Enter')
-  await expect(input).toHaveValue('这条会失败')
+  // 失败的那条留在会话里，标成发送失败并带「重试」；点重试补发成功后标记消失
+  await expect(content(page).getByText('这条会失败').first()).toBeVisible()
+  const retry = content(page).getByTestId('retry-send')
+  await expect(retry).toBeVisible()
+  await page.unroute('**/api/messages')
+  await retry.click()
+  await expect(content(page).getByTestId('retry-send')).toHaveCount(0)
+  await expect(content(page).getByText('这条会失败').first()).toBeVisible()
 })
 
 test('上翻加载更早的历史不会被拽回底部；读历史时来新消息显示「N 条新消息」而不拽走视口', async ({ page, context }) => {
@@ -138,62 +149,77 @@ test('群聊里的图片能加载（BFF 透传 /group-file/*）', async ({ page,
   )).toBeGreaterThan(0)
 })
 
-test('直接打开（书签/新标签）的弹窗路由，点关闭仍留在应用内', async ({ page, context }) => {
+test('直接打开（书签/新标签）的文件 / 会议 / 资料路由是整页，不在弹窗里，种子内容可见', async ({ page, context }) => {
   await loginAs(context, 'alice')
-  for (const path of ['/app/files', '/app/meeting', '/app/profile']) {
+  for (const [path, marker] of [
+    ['/app/files', '会议纪要-0926.txt'],
+    ['/app/meeting', '创建房间'],
+    ['/app/profile', '爱丽丝'],
+  ] as const) {
     await page.goto(path)
-    await page.getByRole('dialog').getByRole('button', { name: '关闭' }).first().click()
-    await expect(page).toHaveURL(/\/app\/chat$/)
+    await expect(page.getByTestId('ui-content-column').getByText(marker, { exact: false }).first()).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
   }
 })
 
-test('会议、文件弹窗是设计宽度，不被压成 512px', async ({ page, context }) => {
+test('会议、文件页用满内容栏，不被压成窄条', async ({ page, context }) => {
   await loginAs(context, 'alice')
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/app/meeting')
-  expect((await page.getByRole('dialog').boundingBox())?.width).toBeGreaterThanOrEqual(700)
-  await page.goto('/app/files')
-  expect((await page.getByRole('dialog').boundingBox())?.width).toBeGreaterThanOrEqual(800)
+  for (const path of ['/app/meeting', '/app/files']) {
+    await page.goto(path)
+    await expect(page.getByTestId('ui-content-column')).toBeVisible()
+    // 布局稳定前 boundingBox 可能是 undefined，轮询到量出宽度为止
+    await expect.poll(async () => (await page.getByTestId('ui-content-column').boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(900)
+  }
 })
 
 test('「+ → 添加好友」能真正发出好友申请，并出现在「申请」里', async ({ page, context }) => {
   await loginAs(context, 'alice')
   await page.goto('/app/contacts')
-  await page.getByRole('button', { name: '添加' }).click()
-  await page.getByRole('menuitem', { name: '添加好友' }).click()
+  await page.getByTestId('contacts-add-friend').click()
   await page.getByLabel(/^用户\s*ID$/).fill('judy')
   await page.getByLabel(/验证消息/).fill('前端群里见过～')
   await page.getByRole('button', { name: '发送请求' }).click()
   await expect(page.getByLabel(/^用户\s*ID$/)).toHaveCount(0)
   await page.goto('/app/contacts?tab=requests')
-  await expect(list(page).getByText('朱迪').first()).toBeVisible()
+  await expect(content(page).getByText('朱迪').first()).toBeVisible()
 })
 
 test('群主打开群管理就能看到待审的入群申请（不必手点刷新）', async ({ page, context }) => {
   await loginAs(context, 'alice')
   await page.goto(`/app/contacts/groups/${G.hiking}`)
-  const tab = page.getByRole('button', { name: /^入群申请\s*\d+$/ })
-  await expect(tab).toHaveText(/入群申请\s*2/)
-  await tab.click()
-  await expect(content(page).getByText('弗兰克').first()).toBeVisible()
+  // 群管理页的「入群申请」分区进页面就带着待审列表和数量
+  const section = content(page).getByTestId('group-detail-requests')
+  await expect(section).toBeVisible()
+  await expect(section.getByText(/共\s*2\s*人|2\s*(人|个)/).first()).toBeVisible()
+  await expect(section.getByText('弗兰克').first()).toBeVisible()
 })
 
-test('发图片后自己的会话预览变成 [图片]；删除消息要二次确认', async ({ page, context }) => {
+test('发图片后自己的会话预览变成 [图片]；删除消息要二次确认', async ({ page, context }, testInfo) => {
   await loginAs(context, 'alice')
   await page.goto('/app/chat/f-carol')
-  await content(page).locator('input[type=file]').first().setInputFiles({
+  // 选完图先出现附件条（能删掉再发），点发送才真正上传
+  await content(page).getByTestId('attach-image-input').setInputFiles({
     name: 'photo.png',
     mimeType: 'image/png',
     // 1×1 透明 PNG
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64'),
   })
-  await content(page).locator('button:has(svg.lucide-send)').last().click()
+  await expect(content(page).getByTestId('composer-attachment-photo.png')).toBeVisible()
+  await content(page).getByTestId('send-button').click()
+  // 手机布局下会话页不渲染列表：退回列表页看预览，再进会话继续后面的删除流程
+  const onPhone = testInfo.project.name === 'mobile'
+  if (onPhone) await page.getByTestId('chat-header-back').click()
   await expect.poll(() => cardText(page, /卡卡/)).toContain('[图片]')
+  if (onPhone) await list(page).getByTestId('conversation-f-carol').click()
 
   const input = content(page).locator('textarea').first()
   await input.click()
   await page.keyboard.type('这条等下删掉')
+  // 等这条真正落到后端再右键：乐观上屏的那一帧还在被服务端结果替换
+  const sent = page.waitForResponse((r) => r.url().includes('/api/messages') && r.request().method() === 'POST')
   await page.keyboard.press('Enter')
+  await sent
   await content(page).getByText('这条等下删掉').last().click({ button: 'right' })
   await page.getByRole('menuitem', { name: '删除' }).click()
   const confirm = page.getByRole('alertdialog')
@@ -207,14 +233,13 @@ test('手机上输入区不溢出、不占掉大半屏', async ({ page, context 
   await page.setViewportSize({ width: 390, height: 664 })
   await page.goto('/app/chat/f-bob')
   const r = await page.locator('textarea').first().evaluate((ta) => {
-    const editor = ta.closest('.markdown-editor') as HTMLElement
-    const er = editor.getBoundingClientRect()
-    const overflowing = [...editor.querySelectorAll('button')].filter((b) => {
+    const composer = ta.closest('[data-testid="composer"]') as HTMLElement
+    const cr = composer.getBoundingClientRect()
+    const overflowing = [...composer.querySelectorAll('button')].filter((b) => {
       const br = b.getBoundingClientRect()
-      return br.width > 0 && (br.right > er.right + 1 || br.left < er.left - 1)
+      return br.width > 0 && (br.right > cr.right + 1 || br.left < cr.left - 1)
     }).length
-    const composer = editor.closest('[class*="border-t"]') as HTMLElement
-    return { overflowing, height: composer.getBoundingClientRect().height }
+    return { overflowing, height: cr.height }
   })
   expect(r.overflowing).toBe(0)
   expect(r.height).toBeLessThanOrEqual(120)
@@ -223,7 +248,7 @@ test('手机上输入区不溢出、不占掉大半屏', async ({ page, context 
 test('登录失败出现报错时，登录卡片不跳：标题和输入框都停在原位', async ({ page }) => {
   // 原来报错条插在表单最上面，卡片变高、整页重新垂直居中——标题上窜、输入框下沉
   await page.goto('/app/login')
-  const title = page.getByText('登录账户', { exact: true })
+  const title = page.getByText('输入账号继续访问', { exact: true })
   const userId = page.getByLabel(/^用户\s*ID$/)
   await expect(userId).toBeVisible()
   const titleY = (await title.boundingBox())?.y

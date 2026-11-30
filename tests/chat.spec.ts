@@ -73,7 +73,7 @@ test.describe('Chat Functionality', () => {
     await friendsPromise
     await expect(page).toHaveURL(/\/app\/chat$/)
 
-    const list = page.getByTestId('list-column')
+    const list = page.getByTestId('ui-list-column')
     await expect(list.getByText('Alice')).toBeVisible()
     await expect(list.getByText('Bob')).toBeVisible()
 
@@ -87,16 +87,17 @@ test.describe('Chat Functionality', () => {
     await expect(page).toHaveURL(/\/app\/chat\/f-friend_1$/)
 
     if (isMobile) {
-      // 折叠：列表让位给内容，顶部返回条带会话名，返回回到列表
-      await expect(page.getByTestId('list-column')).toHaveCount(0)
-      await expect(page.getByTestId('fold-back-bar')).toContainText('Alice')
-      await page.getByRole('link', { name: /返回列表|Back to list/ }).click()
+      // 折叠：列表让位给内容，头部是「返回 + 会话名」，返回回到列表
+      // HIG 版手机布局：会话列表本身就在内容栏里，没有独立的列表栏
+      await expect(page.getByTestId('ui-list-column')).toHaveCount(0)
+      await expect(page.getByTestId('chat-header-name')).toContainText('Alice')
+      await page.getByTestId('chat-header-back').click()
       await expect(page).toHaveURL(/\/app\/chat$/)
-      await expect(page.getByTestId('list-column').getByText('Alice')).toBeVisible()
+      await expect(page.getByTestId('ui-content-column').getByText('Alice').first()).toBeVisible()
     } else {
       await expect(page.getByText(/选择一个会话开始聊天|Pick a conversation to start chatting/)).not.toBeVisible()
       // 聊天窗口头部出现 Alice（列表卡片里也有一个，取可见的第二处：内容区）
-      await expect(page.getByTestId('content-column').getByText('Alice').first()).toBeVisible()
+      await expect(page.getByTestId('ui-content-column').getByText('Alice').first()).toBeVisible()
     }
   })
 
@@ -131,24 +132,30 @@ test.describe('Chat Functionality', () => {
     expect(shapeErrors).toEqual([])
   })
 
-  test('联系人栏的群 tab 与「更多」里的我的文件模态框', async ({ page }, testInfo) => {
+  test('联系人栏的群 tab 与我的文件页（桌面在导航轨，手机在标签栏的「更多」里）', async ({ page }, testInfo) => {
     await mockListEndpoints(page, [], TEST_GROUP)
     const groupsPromise = page.waitForResponse((r) => r.url().includes('/api/groups/my') && r.status() === 200)
     await page.goto(`${BASE_URL}/app/chat`)
     await groupsPromise
 
     const isMobile = testInfo.project.name === 'mobile'
-    const nav = page.getByTestId(isMobile ? 'mobile-tab-bar' : 'sidebar')
+    // 桌面是左侧玻璃导航轨（真链接），手机是底部标签栏
+    const nav = page.getByTestId(isMobile ? 'ui-tabbar' : 'ui-rail')
     await nav.getByRole('link', { name: /联系人|Contacts/ }).click()
     await expect(page).toHaveURL(/\/app\/contacts$/)
-    await page.getByRole('button', { name: /^群$|^Groups$/ }).click()
-    await expect(page.getByTestId('list-column').getByText('Test Group')).toBeVisible()
+    // 分段控件的角色是 radio（旧界面是 button）
+    await page.getByRole('radio', { name: /^群$|^Groups$/ }).click()
+    await expect(page.getByTestId('ui-content-column').getByText('Test Group').first()).toBeVisible()
 
-    await nav.getByRole('button', { name: /更多功能|More/ }).click()
-    await page.getByRole('link', { name: /我的文件|My files/ }).click()
+    // 文件是整页：桌面从导航轨进，手机在标签栏右端的「更多」里
+    if (isMobile) {
+      await page.getByTestId('ui-tabbar-more').click()
+      await page.getByRole('menuitem', { name: /我的文件|My files/ }).click()
+    } else {
+      await nav.getByRole('link', { name: /我的文件|My files/ }).click()
+    }
     await expect(page).toHaveURL(/\/app\/files$/)
-    // 按可访问名取：桌面上侧栏「更多」面板也是 role=dialog（aria-label 更多功能），退场动画期间会短暂并存
-    await expect(page.getByRole('dialog', { name: /我的文件|My files/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /我的文件|My files/ })).toBeVisible()
   })
 
   test('设置五个分区可达；授权页缺参数显示错误页而不跳转', async ({ page }, testInfo) => {
@@ -158,24 +165,29 @@ test.describe('Chat Functionality', () => {
     await page.goto(`${BASE_URL}/app/settings/appearance`)
     await expect(page).toHaveURL(/\/app\/settings\/appearance$/)
     const isMobile = testInfo.project.name === 'mobile'
-    // 折叠视口下分区列表在 /app/settings 索引页；桌面在列表栏。逐个分区点过去，内容区出现分区标题。
+    // 桌面分区在左侧分类栏（真链接）；手机没有分类栏，在标题右侧「⋯」菜单里选。逐个分区点过去，内容区出现分区标题。
     // 内容文案核对自 src/i18n/messages.ts：notifications 的英文侧 `sounds.title`
     // ('Notification sound') 在组件树里实际没有任何调用点渲染（只有 `hint`/`water`/
     // `classic` 等子键被消费），真正渲染在屏幕上的是 `shell.settings.sound`
     // （单数，通知开关那一行的标题）—— zh '提示音' / en 'Sounds'。「AI 配置」分区已移除
     // （启用开关与模型下拉是摆设），旧链接 /app/settings/ai 落到外观，见 fake-world.spec。
     const sections: Array<[string, RegExp, RegExp]> = [
-      ['appearance', /^外观$|^Appearance$/, /主题配色|Color scheme/],
+      ['appearance', /^外观$|^Appearance$/, /^主题$|^Theme$/],
       ['notifications', /通知与提醒|Notifications/, /提示音|Sounds/],
       ['account', /账户与安全|Account & security/, /黑名单|Blocked users/],
       ['apps', /授权与应用|Apps & access/, /已授权应用|Authorized apps/],
       ['about', /^关于$|^About$/, /版本|Version/],
     ]
     for (const [key, linkName, contentText] of sections) {
-      if (isMobile) await page.goto(`${BASE_URL}/app/settings`)
-      await page.getByRole('link', { name: linkName }).first().click()
+      if (isMobile) {
+        await page.goto(`${BASE_URL}/app/settings`)
+        await page.getByTestId('ui-content-column').getByRole('button', { name: /^设置$|^Settings$/ }).click()
+        await page.getByRole('menuitem', { name: linkName }).click()
+      } else {
+        await page.getByRole('link', { name: linkName }).first().click()
+      }
       await expect(page).toHaveURL(new RegExp(`/app/settings/${key}$`))
-      await expect(page.getByTestId('content-column').getByText(contentText).first()).toBeVisible()
+      await expect(page.getByTestId('ui-content-column').getByText(contentText).first()).toBeVisible()
     }
     await page.goto(`${BASE_URL}/app/oauth/authorize?redirect_uri=%2Fapps%2Fx%2Fcb`)
     await expect(page.getByText(/无效的授权请求|Invalid authorization request/)).toBeVisible()
