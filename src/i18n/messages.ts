@@ -243,6 +243,7 @@ const zhCN = {
     stale: '版本信息更新于 {time}，可能不是最新。',
     unavailable: '暂时拿不到版本信息。',
     retry: '重试',
+    tabsLabel: '平台',
     tabs: { windows: 'Windows', mac: 'macOS', linux: 'Linux', android: 'Android', web: '网页版 / iOS' },
     recommended: '推荐',
     download: '下载',
@@ -285,12 +286,14 @@ const zhCN = {
       ],
     },
     commands: {
+      title: '终端命令',
       appimage: 'chmod +x Huanvae-Chat-App*.AppImage && ./Huanvae-Chat-App*.AppImage',
       deb: 'sudo apt install ./Huanvae-Chat-App*.deb',
     },
     qr: {
       title: '用手机扫码下载',
       hint: 'Android 手机扫码直接下载 APK。',
+      alt: 'Android 安装包下载二维码',
     },
     web: {
       title: '网页版',
@@ -940,6 +943,7 @@ const enUS = {
     stale: 'Release info last updated {time}; it may be out of date.',
     unavailable: 'Release info is unavailable right now.',
     retry: 'Retry',
+    tabsLabel: 'Platform',
     tabs: { windows: 'Windows', mac: 'macOS', linux: 'Linux', android: 'Android', web: 'Web / iOS' },
     recommended: 'Recommended',
     download: 'Download',
@@ -982,12 +986,14 @@ const enUS = {
       ],
     },
     commands: {
+      title: 'Terminal commands',
       appimage: 'chmod +x Huanvae-Chat-App*.AppImage && ./Huanvae-Chat-App*.AppImage',
       deb: 'sudo apt install ./Huanvae-Chat-App*.deb',
     },
     qr: {
       title: 'Scan to download on your phone',
       hint: 'Scan with an Android phone to download the APK.',
+      alt: 'QR code for the Android download',
     },
     web: {
       title: 'Web app',
