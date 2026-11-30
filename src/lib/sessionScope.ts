@@ -203,12 +203,6 @@ const DEVICE_SCOPED_KEYS: ReadonlyMap<string, DeviceScopedRule> = new Map<string
   ['huanvae.api-base-url', { keep: 'whole' }],
 
   /**
-   * GitHub release 资产列表的本地缓存，自带 `expiresAt`，内容是**公开**数据，
-   * 不与任何用户关联（`lib/appInstall.ts`）。
-   */
-  ['huanvae.install-targets.latest', { keep: 'whole' }],
-
-  /**
    * 「记住我」勾选后落下的登录名（`LoginForm`）。
    *
    * ⚠️ **这一条是本表里唯一一条明知会泄露、仍然留下的**：共用设备上，上一个人的

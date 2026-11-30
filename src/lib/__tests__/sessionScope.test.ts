@@ -63,7 +63,7 @@ describe('purgeAccountScopedStorage —— 默认清掉', () => {
     localStorage.setItem('last_visited_path', '/app/devices')
     // 正对照：设备级键。没有它们，把实现写成 localStorage.clear() 一样全绿。
     seedDeviceControl()
-    localStorage.setItem('huanvae.install-targets.latest', '{"expiresAt":1,"data":{}}')
+    localStorage.setItem('huanvae.theme', 'dark')
     localStorage.setItem('huanvae-remember-user_id', 'alice')
     localStorage.setItem('sound_enabled', 'false')
     localStorage.setItem('sound_volume', '0.2')
@@ -78,7 +78,7 @@ describe('purgeAccountScopedStorage —— 默认清掉', () => {
     expect(localStorage.getItem('last_visited_path')).toBeNull()
 
     expectDeviceControlSurvived()
-    expect(localStorage.getItem('huanvae.install-targets.latest')).toBe('{"expiresAt":1,"data":{}}')
+    expect(localStorage.getItem('huanvae.theme')).toBe('dark')
     // 「记住我」是本表里唯一一条**明知会泄露仍然留下**的：共用设备上下一个人会在
     // 用户名框里看见上一个人的账号 ID。它变了 = 有人改了这个取舍，
     // 应该在 review 里被看见（要改的话正确做法是删掉 LoginForm 的这个功能）。
