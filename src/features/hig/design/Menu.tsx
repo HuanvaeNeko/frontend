@@ -148,6 +148,7 @@ const MenuSurface = forwardRef<HTMLDivElement, MenuSurfaceProps>(function MenuSu
       ref={ref}
       as="div"
       className="hig-menu"
+      radius={18}
       role="menu"
       id={id}
       style={{ position: 'fixed', top: anchorRect ? anchorRect.bottom + 6 : 0, left, transform: align === 'end' ? 'translateX(-100%)' : undefined, margin: 0 }}

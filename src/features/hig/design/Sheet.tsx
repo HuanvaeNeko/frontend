@@ -64,7 +64,7 @@ export function Sheet({ open, onClose, title, children, footer, size = 'regular'
     <HigPortal>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: 点遮罩关闭；键盘走 Escape */}
       <div className="hig-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-        <LiquidGlass as="div" className="hig-sheet" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={dialogRef} style={size === 'wide' ? { width: 'min(640px, 100%)' } : undefined}>
+        <LiquidGlass as="div" className="hig-sheet" radius={28} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={dialogRef} style={size === 'wide' ? { width: 'min(640px, 100%)' } : undefined}>
           <div className="hig-sheet-header">
             <h2 id={titleId} className="hig-sheet-title">{title}</h2>
           </div>
@@ -117,8 +117,8 @@ export function Alert({ open, onClose, title, message, actions, vertical = false
   return (
     <HigPortal>
       <div className="hig-overlay" role="presentation">
-        <LiquidGlass as="div" className="hig-alert" role="alertdialog" aria-modal="true" aria-labelledby={titleId}>
-          <div className="hig-alert-title">{title}</div>
+        <LiquidGlass as="div" className="hig-alert" radius={26} role="alertdialog" aria-modal="true" aria-labelledby={titleId}>
+          <div id={titleId} className="hig-alert-title">{title}</div>
           {message ? <div className="hig-alert-message">{message}</div> : null}
           <div className="hig-alert-actions" data-vertical={vertical ? 'true' : undefined}>
             {actions.map((action) => (
