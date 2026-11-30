@@ -67,6 +67,29 @@ src/features/hig/
 - 所有图标按钮都带 `aria-label`；徽标带读屏文字
 - 动效可以整体关掉（见上面的令牌）
 
+## 加载
+
+`/ui` 的首帧是服务端渲染的整棵树：壳、启动骨架、登录页都在 HTML 里，不等 JS。启动骨架按真壳的断点规则画（桌面 导航 + 玻璃侧栏 + 内容；平板 导航 + （列表 | 内容）；手机 （列表 | 内容）+ 标签栏），骨架里带真文字（页面标题、会话类型、空态提示）——灰块不算 FCP，也让读者一眼知道这是哪一页。
+
+启动链路上的几处并行（都在 `src/features/hig/framework` 与 `src/features/auth/api/sessionPrefetch.ts`）：
+
+- `root.tsx` 在入口脚本前内联一段静态脚本先发 `/api/session`，`restoreSession()` 复用那一次请求（15 秒内有效，只用一次），不再等 React 水合完才问
+- 深链打开会话时只凭 URL 拼出临时会话先挂聊天窗，`/api/messages` 和好友 / 群列表并行；资料到了原地换成真会话，不多拉一次
+- 列表、消息区的加载态是同形状的骨架，不是整栏转圈
+- Service Worker 推迟 3 秒注册，首访时它的预缓存不和首批接口请求抢带宽
+- 源站按 `Accept-Encoding` 压缩 HTML 与构建产物（`server/compression.ts`）；接口、SSE、代理文件不动
+
+本地预览（节流 4x CPU / 10 Mbps，登录态冷启动）的参考数字，优化前 → 后：
+
+| | 前 | 后 |
+| --- | --- | --- |
+| 首次内容绘制 | 940 ms（一个转圈） | ~400 ms（骨架 + 真文字） |
+| 会话列表第一行 | 1800 ms | ~1280 ms |
+| 打开会话后第一条消息 | 1980 ms | ~1350 ms |
+| `/ui/chat` 首屏传输量 | 1.23 MB | 359 KB |
+
+剩下的瓶颈是启动 JS 的体积（React + Motion、`entry.client`、`components`、`translate`、`globals.css`），要再快就得把 store / 接口客户端按路由拆包，这里没动。
+
 ## 本地预览
 
 ```bash
@@ -88,3 +111,4 @@ bun run start
 - 字体在非 Apple 平台上退到系统无衬线，字形与 SF 有差别
 - 位移透镜只有 Chromium 有，Firefox / Safari 只剩磨砂
 - 页面覆盖范围见文首；主题编辑器、隐私 / 黑名单设置没有移植
+- 启动 JS 体积是下一个瓶颈（见「加载」）；`globals.css` 整张表仍是 `/ui` 唯一的样式表
