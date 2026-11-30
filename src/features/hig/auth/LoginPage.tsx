@@ -63,16 +63,17 @@ export default function LoginPage() {
     setUserIdError(trimmed ? null : authText.needUserId)
     setPasswordError(password ? null : authText.needPassword)
     if (!trimmed || !password) return
-    try {
-      if (remember) localStorage.setItem(REMEMBER_KEY, trimmed)
-      else localStorage.removeItem(REMEMBER_KEY)
-    } catch {
-      // 隐私模式下写不进去就记不住，不影响登录
-    }
     setBusy(true)
     setError(null)
     try {
       await login({ user_id: trimmed, password })
+      // 「记住我」只在登录成功之后落盘（旧版 LoginForm 的行为）：失败的尝试不该改写记住的 ID。
+      try {
+        if (remember) localStorage.setItem(REMEMBER_KEY, trimmed)
+        else localStorage.removeItem(REMEMBER_KEY)
+      } catch {
+        // 隐私模式下写不进去就记不住，不影响登录
+      }
       router.replace(target)
     } catch (err) {
       setError(err instanceof Error ? err.message : t('auth.login.errorDefault'))
@@ -81,21 +82,10 @@ export default function LoginPage() {
     }
   }
 
-  const goTo = (href: string) => router.push(href)
-
   return (
     <AuthCard
       description={t('auth.login.description')}
-      footer={
-        <>
-          <Text variant="callout" tone="secondary">
-            {authText.noAccount}
-          </Text>
-          <Button variant="plain" size="small" onClick={() => goTo(UI_ROUTES.auth.register)}>
-            {t('auth.login.createAccount')}
-          </Button>
-        </>
-      }
+      alternate={{ text: authText.noAccount, label: t('auth.login.createAccount'), to: UI_ROUTES.auth.register }}
     >
       <form className="hig-auth-form" aria-label={t('auth.login.title')} onSubmit={handleSubmit} noValidate>
         <AuthField label={t('auth.login.userId')} htmlFor="login-user" error={userIdError}>
@@ -144,11 +134,15 @@ export default function LoginPage() {
               {t('auth.login.rememberMe')}
             </Text>
           </span>
-          <Button variant="plain" size="small" aria-expanded={hintOpen} onClick={() => setHintOpen((v) => !v)}>
+          <Button variant="plain" size="small" aria-expanded={hintOpen} aria-controls="login-forgot-hint" onClick={() => setHintOpen((v) => !v)}>
             {t('auth.login.forgotPassword')}
           </Button>
         </AuthInlineRow>
-        {hintOpen ? <p className="hig-auth-note">{t('auth.login.forgotPasswordHint')}</p> : null}
+        {hintOpen ? (
+          <p id="login-forgot-hint" className="hig-auth-note">
+            {t('auth.login.forgotPasswordHint')}
+          </p>
+        ) : null}
       </form>
     </AuthCard>
   )

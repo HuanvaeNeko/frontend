@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { MessagesSquare } from 'lucide-react'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useRouter } from '@/lib/navigation'
-import { ROUTES } from '@/lib/routes'
 import { Button, LiquidGlass, Text, iconProps } from '../design'
 import './auth.css'
 
@@ -10,7 +9,6 @@ import './auth.css'
 export const AUTH_TEXT = {
   'zh-CN': {
     product: 'Huanvae Chat',
-    backToClassic: '回到旧版',
     needUserId: '请输入用户 ID',
     needPassword: '请输入密码',
     noAccount: '还没有账户？',
@@ -18,7 +16,6 @@ export const AUTH_TEXT = {
   },
   'en-US': {
     product: 'Huanvae Chat',
-    backToClassic: 'Back to classic',
     needUserId: 'Enter your user ID',
     needPassword: 'Enter your password',
     noAccount: 'No account yet?',
@@ -31,11 +28,18 @@ export function useAuthText() {
   return AUTH_TEXT[locale] ?? AUTH_TEXT['zh-CN']
 }
 
+/** 卡片下方的「去另一页」：登录页 → 注册，注册页 → 登录。 */
+export interface AuthAlternate {
+  text?: ReactNode
+  label: string
+  to: string
+}
+
 /**
  * 登录 / 注册页的外框：整屏容器（盖在 .hig-wallpaper 之上）+ 一张玻璃窗口卡片
- * + 卡片下方的「回到旧版」。
+ * + 卡片下方通往另一页的链接（旧版 "回到旧版" 已随 /ui 预览下线，不能再硬编码到登录页）。
  */
-export function AuthCard({ wide = false, description, children, footer }: { wide?: boolean; description: ReactNode; children: ReactNode; footer?: ReactNode }) {
+export function AuthCard({ wide = false, description, children, alternate }: { wide?: boolean; description: ReactNode; children: ReactNode; alternate: AuthAlternate }) {
   const text = useAuthText()
   const router = useRouter()
   return (
@@ -53,11 +57,17 @@ export function AuthCard({ wide = false, description, children, footer }: { wide
           </Text>
         </header>
         {children}
-        {footer ? <div className="hig-auth-footer">{footer}</div> : null}
       </LiquidGlass>
-      <Button variant="plain" size="small" onClick={() => router.push(ROUTES.auth.login)}>
-        {text.backToClassic}
-      </Button>
+      <div className="hig-auth-alternate">
+        {alternate.text ? (
+          <Text as="span" variant="callout" tone="secondary">
+            {alternate.text}
+          </Text>
+        ) : null}
+        <Button variant="plain" size="small" onClick={() => router.push(alternate.to)}>
+          {alternate.label}
+        </Button>
+      </div>
     </div>
   )
 }
