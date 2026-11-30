@@ -342,3 +342,7 @@
   align-items: center;
   gap: 6px;
 }
+/* 已拉黑的好友：会话名置灰 + 删除线（旧 ConversationCard） */
+.hig-sidebar-row[data-blocked='true'] .hig-chat-row-name {
+  text-decoration: line-through;
+}
