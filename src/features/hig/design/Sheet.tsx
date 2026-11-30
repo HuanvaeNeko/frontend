@@ -6,7 +6,7 @@ import { HigPortal } from './Portal'
  * 表单页 / 警告框（HIG《Sheets》《Alerts》）。
  * - Sheet：一块大玻璃从中间浮起，标题 + 滚动正文 + 右下角按钮。手机上由 CSS 改成从底部升起。
  * - Alert：紧凑玻璃块，按钮用分隔线隔开；竖排时「取消」在上。
- * 两者都挂在 HigPortal 里，Escape 关闭，关掉后焦点回到触发它的元素。
+ * 两者都挂在 HigPortal 里，Escape 关闭，关掉后焦点回到触发它的元素；Sheet 可用 dismissible={false} 关掉这两条退出路径。
  */
 
 export interface SheetProps {
@@ -17,9 +17,14 @@ export interface SheetProps {
   footer?: ReactNode
   /** 宽度档：默认 460；wide 给内容多的表单。 */
   size?: 'regular' | 'wide'
+  /**
+   * 默认 true：Escape / 点遮罩关闭。设为 false 后只能由页脚按钮（经 onClose）关闭——
+   * 给「只显示一次的凭据」这类必须让用户明确确认已保存的 Sheet 用。
+   */
+  dismissible?: boolean
 }
 
-export function Sheet({ open, onClose, title, children, footer, size = 'regular' }: SheetProps) {
+export function Sheet({ open, onClose, title, children, footer, size = 'regular', dismissible = true }: SheetProps) {
   const titleId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
   const previousFocus = useRef<HTMLElement | null>(null)
@@ -32,7 +37,7 @@ export function Sheet({ open, onClose, title, children, footer, size = 'regular'
       first?.focus()
     })
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && dismissible) {
         event.stopPropagation()
         onClose()
       }
@@ -57,13 +62,13 @@ export function Sheet({ open, onClose, title, children, footer, size = 'regular'
       document.removeEventListener('keydown', onKey)
       previousFocus.current?.focus()
     }
-  }, [open, onClose])
+  }, [open, onClose, dismissible])
 
   if (!open) return null
   return (
     <HigPortal>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: 点遮罩关闭；键盘走 Escape */}
-      <div className="hig-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <div className="hig-overlay" onMouseDown={(event) => { if (dismissible && event.target === event.currentTarget) onClose() }}>
         <LiquidGlass as="div" className="hig-sheet" radius={28} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={dialogRef} style={size === 'wide' ? { width: 'min(640px, 100%)' } : undefined}>
           <div className="hig-sheet-header">
             <h2 id={titleId} className="hig-sheet-title">{title}</h2>

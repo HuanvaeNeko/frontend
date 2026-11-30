@@ -1,0 +1,85 @@
+/*
+ * OAuth 授权同意页：浮在壁纸上的一扇 macOS 风格窗口，与登录 / 注册页（auth.css）同一套做法。
+ * 玻璃只用在这一张卡片上；卡片内部是标准控件（权限列表是 inset section，两个按钮并排）。
+ */
+.hig-authorize-screen {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4);
+  padding: var(--sp-6) var(--sp-4);
+}
+
+.hig-authorize-card {
+  width: min(420px, 100%);
+  box-sizing: border-box;
+  padding: 28px 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  /* 守卫的外层是 overflow:hidden，卡片自己负责在矮窗口里滚动 */
+  max-height: calc(100dvh - var(--sp-6) * 2);
+  overflow-y: auto;
+}
+
+.hig-authorize-caption {
+  text-align: center;
+}
+
+/* 应用头像 + 名称 + 「想要访问你的：」 */
+.hig-authorize-app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  text-align: center;
+}
+.hig-authorize-app .hig-avatar {
+  border-radius: 18px;
+}
+
+/* 卡片是玻璃，权限列表用更实一点的填充色 */
+.hig-authorize-card .hig-section {
+  background: var(--fill-secondary);
+}
+
+/* 状态文案（核对中 / 跳转中 / 已拒绝） */
+.hig-authorize-status {
+  text-align: center;
+}
+
+/* 错误：红字 + 感叹号，居中 */
+.hig-authorize-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--sys-red);
+  text-align: center;
+}
+.hig-authorize-error > svg {
+  flex: none;
+}
+
+/* 拒绝 / 允许：两个等宽的大按钮并排（HIG：并排按钮等宽，主操作在右） */
+.hig-authorize-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+}
+.hig-authorize-footer {
+  display: flex;
+  justify-content: center;
+}
+
+@media (max-width: 767px) {
+  .hig-authorize-card {
+    padding: 24px 20px 20px;
+  }
+}

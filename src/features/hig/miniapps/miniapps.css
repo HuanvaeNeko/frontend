@@ -1,0 +1,195 @@
+/*
+ * 小程序 + OAuth 客户端页：与联系人页同一套「分组列表页」骨架——
+ * 内容面板上铺 grouped 底色，白色 section 卡片浮在上面；宽屏限宽居中（iOS / iPadOS 设置页的做法）。
+ * 只放设计系统（hig.css）里没有的东西；颜色 / 圆角 / 字号一律引用那里的 token。
+ */
+.hig-miniapps {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-grouped);
+}
+.hig-miniapps-inner {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 680px;
+  min-height: 0;
+  margin: 0 auto;
+}
+.hig-miniapps-header {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px var(--layout-margin) 12px;
+}
+.hig-miniapps-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hig-miniapps-segments {
+  align-self: flex-start;
+  width: min(100%, 360px);
+}
+.hig-miniapps-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.hig-miniapps-tab > .hig-pane-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.hig-miniapps-list > section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* 加载失败 / 操作失败：列表位置上的一张卡或一行字 */
+.hig-miniapps-notice {
+  flex: none;
+  padding: 0 var(--layout-margin) 12px;
+}
+/* 空状态：UiEmptyPane 自己是滚动区，这层只挂 test id，不参与布局 */
+.hig-miniapps-state {
+  display: contents;
+}
+/* 行里的「打开」按钮：不随附件文字变小 */
+.hig-row .hig-btn[data-size='small'] {
+  flex: none;
+}
+/* 菜单打开时行保持像 hover 一样的高亮 */
+.hig-row[data-menu-open='true'] {
+  background: var(--fill-quaternary);
+}
+/* 行被 Menu 的锚点 span 包了一层，设计系统的 .hig-row + .hig-row 分隔线选不到，按同样规格补回来 */
+.hig-section > .hig-menu-anchor + .hig-menu-anchor > .hig-row::before {
+  content: '';
+  position: absolute;
+  left: var(--sp-4);
+  right: 0;
+  top: 0;
+  height: 0.5px;
+  background: var(--separator);
+  transform: scaleY(1);
+}
+/* ---------- 客户端行的副标题：类型 / 已停用 / 权限 / 回调地址 / Client ID 各占一行 ---------- */
+.hig-oauth-client-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.hig-oauth-client-meta > span {
+  overflow-wrap: anywhere;
+}
+.hig-oauth-client-id {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--fs-footnote);
+  line-height: var(--lh-footnote);
+}
+/* ---------- Sheet 里的新建客户端表单 ---------- */
+.hig-oauth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0;
+}
+.hig-oauth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hig-oauth-label {
+  padding-left: 4px;
+  color: var(--label-secondary);
+  font-size: var(--fs-subheadline);
+  font-weight: 600;
+}
+.hig-oauth-uri {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hig-oauth-uri-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hig-oauth-uri-row .hig-icon-btn {
+  flex: none;
+}
+.hig-oauth-error {
+  padding-left: 4px;
+  color: var(--sys-red);
+}
+p.hig-oauth-error {
+  margin: 0;
+}
+.hig-oauth-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+.hig-oauth-toggle-row .hig-toggle {
+  flex: none;
+}
+.hig-oauth-toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+/* ---------- 客户端凭据 Sheet ---------- */
+.hig-secret {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.hig-secret-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--r-control);
+  background: var(--fill-secondary);
+}
+.hig-secret-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.hig-secret-field dt {
+  font-size: var(--fs-footnote);
+  line-height: var(--lh-footnote);
+  color: var(--label-secondary);
+}
+.hig-secret-field dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+.hig-secret-field code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--fs-subheadline);
+  line-height: var(--lh-subheadline);
+}
+.hig-secret-field .hig-icon-btn {
+  flex: none;
+}
