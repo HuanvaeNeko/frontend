@@ -18,6 +18,7 @@
 | [FEATURE_IMPLEMENTATION.md](./FEATURE_IMPLEMENTATION.md) | 功能实现详解：认证、好友、资料管理等 |
 | [API_CONFIG.md](./API_CONFIG.md) | API 配置说明：地址配置、环境变量、端点文档 |
 | [API_QUICK_REF.md](./API_QUICK_REF.md) | API 快速参考：常用端点和示例代码 |
+| [ANIMATION.md](./ANIMATION.md) | 动画与图形分工：Motion / GSAP / anime.js / p5 各管什么、加载方式与体积 |
 
 ### 运维文档
 
