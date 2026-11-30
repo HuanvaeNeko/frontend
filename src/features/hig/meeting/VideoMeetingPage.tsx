@@ -1321,7 +1321,7 @@ export default function VideoMeeting() {
                 variant="glass"
                 size="large"
                 className="hig-vm-ctl hig-vm-mobile-only"
-                data-testid="vm-share-settings"
+                data-testid="vm-share-settings-mobile"
                 onClick={(e) => {
                   e.stopPropagation()
                   setShowScreenShareSettings(true)
