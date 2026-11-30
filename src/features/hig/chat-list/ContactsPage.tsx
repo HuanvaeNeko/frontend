@@ -1,16 +1,18 @@
-import { ChevronRight, LogIn, MessageCircle, UserMinus, UserPlus, Users } from 'lucide-react'
-import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Ban, Check, ChevronRight, LogIn, MessageCircle, RefreshCw, UserMinus, UserPlus, Users, X } from 'lucide-react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Friend, PendingRequest, SentRequest } from '@/features/chat/api/friends'
-import type { MyGroup } from '@/features/chat/api/groups'
+import { groupsApi, type GroupInvitation, type MyGroup, type SentJoinRequest } from '@/features/chat/api/groups'
+import { ApiError } from '@/lib/apiEnvelope'
 import { friendConversationId, groupConversationId } from '@/features/chat/lib/conversationId'
 import { friendDisplayName } from '@/features/chat/lib/friendName'
 import { useFriendsStore } from '@/features/chat/store/friendsStore'
 import { useGroupStore } from '@/features/chat/store/groupStore'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useRouter, useSearchParams } from '@/lib/navigation'
-import { Alert, Button, Glyph, IconButton, Menu, Row, SearchField, Section, SectionHeader, SegmentedControl, Text, Toolbar, ToolbarFlex, type MenuItem } from '../design'
+import { contactFriendPath, contactGroupPath } from '@/lib/routes'
+import { Alert, Button, Glyph, IconButton, Menu, Row, SearchField, Section, SectionFooter, SectionHeader, SegmentedControl, Text, Toolbar, ToolbarFlex, type MenuItem } from '../design'
 import { UI_ROUTES, UiEmptyPane, UiPaneLoading, UiSpinner, uiChatPath, useUiToast, UserAvatar } from '../framework'
-import { AddFriendDialog, type ContactsAdd, CreateGroupDialog, JoinGroupDialog } from './contactsDialogs'
+import { AddFriendDialog, type ContactsAdd, CreateGroupDialog, errorMessage, JoinGroupDialog } from './contactsDialogs'
 import { useRowMenuTrigger } from './rowMenu'
 import { useText } from './text'
 import './chatList.css'
@@ -210,6 +212,17 @@ function FriendsTab({ onAddFriend }: { onAddFriend: () => void }) {
   const [removing, setRemoving] = useState<Friend | null>(null)
 
   const openChat = (friend: Friend) => void router.push(uiChatPath(friendConversationId(friend.friend_id)))
+  const openDetail = (friend: Friend) => void router.push(contactFriendPath(friend.friend_id))
+  const toast = useUiToast()
+  // 已拉黑的好友直接在列表里给「取消拉黑」（旧版只打个标签，得去资料页才能操作）
+  const unblock = async (friend: Friend) => {
+    try {
+      await useFriendsStore.getState().removeBlacklist(friend.friend_id)
+      toast.success(t('shell.contacts.unblock'))
+    } catch (err) {
+      toast.error(t('shell.contacts.blockFailed'), errorMessage(err, t('shell.contacts.removeFailed')))
+    }
+  }
 
   return (
     <TabBody
@@ -236,7 +249,7 @@ function FriendsTab({ onAddFriend }: { onAddFriend: () => void }) {
             <SectionHeader>{t('shell.contacts.friends')}</SectionHeader>
             <Section>
               {filtered.map((friend) => (
-                <FriendRow key={friend.friend_id} friend={friend} onMessage={() => openChat(friend)} onRemove={() => setRemoving(friend)} />
+                <FriendRow key={friend.friend_id} friend={friend} onMessage={() => openChat(friend)} onRemove={() => setRemoving(friend)} onUnblock={() => void unblock(friend)} onOpen={() => openDetail(friend)} />
               ))}
             </Section>
           </div>
@@ -248,36 +261,42 @@ function FriendsTab({ onAddFriend }: { onAddFriend: () => void }) {
   )
 }
 
-const FriendRow = memo(function FriendRow({ friend, onMessage, onRemove }: { friend: Friend; onMessage: () => void; onRemove: () => void }) {
+/**
+ * 好友行。整行点进资料页（`Row` 因此是 button），「发消息」按钮不能嵌在 button 里，
+ * 所以放到兄弟节点 `.hig-contacts-row-action` 里绝对定位到右侧，行本体留出右边距。
+ */
+const FriendRow = memo(function FriendRow({ friend, onMessage, onRemove, onUnblock, onOpen }: { friend: Friend; onMessage: () => void; onRemove: () => void; onUnblock: () => void; onOpen: () => void }) {
   const { t } = useI18n()
   const text = useText()
   const rowMenu = useRowMenuTrigger()
   const name = friendDisplayName(friend)
   const items: MenuItem[] = [
     { id: 'message', label: t('shell.contacts.message'), icon: <Glyph icon={MessageCircle} size={17} /> },
-    { id: 'remove', label: t('shell.contacts.removeFriend'), icon: <Glyph icon={UserMinus} size={17} /> },
+    ...(friend.is_blacklisted ? [{ id: 'unblock', label: t('shell.contacts.unblock'), icon: <Glyph icon={Ban} size={17} /> }] : []),
+    { id: 'remove', label: t('shell.contacts.removeFriend'), icon: <Glyph icon={UserMinus} size={17} />, destructive: true },
   ]
   return (
-    <Menu items={items} onSelect={(id) => (id === 'message' ? onMessage() : onRemove())} anchorStyle={ROW_ANCHOR}>
+    <Menu items={items} onSelect={(id) => (id === 'message' ? onMessage() : id === 'unblock' ? onUnblock() : onRemove())} anchorStyle={ROW_ANCHOR}>
       {({ open, toggle, triggerProps }) => (
-        <Row
-          data-testid={`friend-${friend.friend_id}`}
-          title={name}
-          subtitle={`@${friend.friend_id}`}
-          data-menu-open={open ? 'true' : undefined}
-          {...triggerProps}
-          {...rowMenu(toggle)}
-          leading={<UserAvatar name={name} src={friend.friend_avatar_url} size={36} />}
-          accessory={
-            <>
-              {friend.is_blacklisted ? <Text variant="footnote" tone="secondary" className="hig-contacts-blocked">{text.blocked}</Text> : null}
-              <Button size="small" variant="gray" onClick={onMessage} data-testid={`friend-message-${friend.friend_id}`}>
-                {t('shell.contacts.message')}
-              </Button>
-              <Glyph icon={ChevronRight} size={17} className="hig-row-chevron" />
-            </>
-          }
-        />
+        <div className="hig-contacts-row">
+          <Row
+            data-testid={`friend-${friend.friend_id}`}
+            title={name}
+            subtitle={`@${friend.friend_id}`}
+            chevron={false}
+            data-menu-open={open ? 'true' : undefined}
+            {...triggerProps}
+            {...rowMenu(toggle, onOpen)}
+            leading={<UserAvatar name={name} src={friend.friend_avatar_url} size={36} />}
+            accessory={friend.is_blacklisted ? <Text variant="footnote" tone="secondary" className="hig-contacts-blocked">{text.blocked}</Text> : null}
+          />
+          <div className="hig-contacts-row-action" aria-hidden="true">
+            <Button size="small" variant="gray" onClick={onMessage} data-testid={`friend-message-${friend.friend_id}`} tabIndex={-1}>
+              {t('shell.contacts.message')}
+            </Button>
+            <Glyph icon={ChevronRight} size={17} className="hig-row-chevron" />
+          </div>
+        </div>
       )}
     </Menu>
   )
@@ -365,7 +384,7 @@ function GroupsTab() {
             <SectionHeader>{t('shell.contacts.groups')}</SectionHeader>
             <Section>
               {filtered.map((group) => (
-                <GroupRow key={group.group_id} group={group} onMessage={() => void router.push(uiChatPath(groupConversationId(group.group_id)))} />
+                <GroupRow key={group.group_id} group={group} onMessage={() => void router.push(uiChatPath(groupConversationId(group.group_id)))} onOpen={() => void router.push(contactGroupPath(group.group_id))} />
               ))}
             </Section>
           </div>
@@ -375,25 +394,39 @@ function GroupsTab() {
   )
 }
 
-const GroupRow = memo(function GroupRow({ group, onMessage }: { group: MyGroup; onMessage: () => void }) {
+const GroupRow = memo(function GroupRow({ group, onMessage, onOpen }: { group: MyGroup; onMessage: () => void; onOpen: () => void }) {
   const { t } = useI18n()
+  const text = useText()
+  const rowMenu = useRowMenuTrigger()
   // /api/groups/my 常常没有 member_count，缺了就显示角色（与现网一致）
   const subtitle = group.member_count ? t('shell.contacts.memberCount', { n: group.member_count }) : t(GROUP_ROLE_LABEL[group.role])
+  const items: MenuItem[] = [
+    { id: 'message', label: t('shell.contacts.message'), icon: <Glyph icon={MessageCircle} size={17} /> },
+    { id: 'manage', label: text.group.manage, icon: <Glyph icon={Users} size={17} /> },
+  ]
   return (
-    <Row
-      data-testid={`group-${group.group_id}`}
-      title={group.group_name}
-      subtitle={subtitle}
-      leading={<UserAvatar name={group.group_name} src={group.group_avatar_url} size={36} />}
-      accessory={
-        <>
-          <Button size="small" variant="gray" onClick={onMessage} data-testid={`group-message-${group.group_id}`}>
-            {t('shell.contacts.message')}
-          </Button>
-          <Glyph icon={ChevronRight} size={17} className="hig-row-chevron" />
-        </>
-      }
-    />
+    <Menu items={items} onSelect={(id) => (id === 'message' ? onMessage() : onOpen())} anchorStyle={ROW_ANCHOR}>
+      {({ open, toggle, triggerProps }) => (
+        <div className="hig-contacts-row">
+          <Row
+            data-testid={`group-${group.group_id}`}
+            title={group.group_name}
+            subtitle={subtitle}
+            chevron={false}
+            data-menu-open={open ? 'true' : undefined}
+            {...triggerProps}
+            {...rowMenu(toggle, onOpen)}
+            leading={<UserAvatar name={group.group_name} src={group.group_avatar_url} size={36} />}
+          />
+          <div className="hig-contacts-row-action" aria-hidden="true">
+            <Button size="small" variant="gray" onClick={onMessage} data-testid={`group-message-${group.group_id}`} tabIndex={-1}>
+              {t('shell.contacts.message')}
+            </Button>
+            <Glyph icon={ChevronRight} size={17} className="hig-row-chevron" />
+          </div>
+        </div>
+      )}
+    </Menu>
   )
 })
 

@@ -342,7 +342,174 @@
   align-items: center;
   gap: 6px;
 }
+
+/* ── 联系人行：整行可点（进资料页 / 群管理），「发消息」是兄弟节点，绝对定位到右侧 ── */
+.hig-contacts-row {
+  --contacts-action-width: 128px;
+  position: relative;
+  /* 锚点是 flex 容器（ROW_ANCHOR），不撑开会缩成内容宽 */
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.hig-contacts-row .hig-row {
+  /* 右侧留给绝对定位的「发消息」+ 箭头：按钮文案长度随语言 / 字号变，所以给固定宽度的槽位 */
+  padding-right: calc(var(--contacts-action-width) + var(--sp-4));
+}
+.hig-contacts-row-action {
+  position: absolute;
+  top: 0;
+  right: var(--sp-4);
+  height: 100%;
+  width: var(--contacts-action-width);
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  pointer-events: none;
+}
+.hig-contacts-row-action > * {
+  pointer-events: auto;
+}
+  pointer-events: none;
+}
+/* 分隔线：行被 .hig-contacts-row 包了一层，设计系统的 .hig-row + .hig-row 选不到了 */
+.hig-section > .hig-contacts-row + .hig-contacts-row .hig-row::before,
+.hig-section > .hig-menu-anchor + .hig-contacts-row .hig-row::before,
+.hig-section > .hig-contacts-row + .hig-menu-anchor .hig-row::before {
+  content: '';
+  position: absolute;
+  left: var(--sp-4);
+  right: 0;
+  top: 0;
+  height: 0.5px;
+  background: var(--separator);
+  transform: scaleY(1);
+}
+.hig-section > .hig-contacts-row:last-child .hig-row::after {
+  content: '';
+  position: absolute;
+  left: var(--sp-4);
+  right: 0;
+  bottom: 0;
+  height: 0.5px;
+  background: var(--separator);
+  transform: scaleY(1);
+}
+
 /* 已拉黑的好友：会话名置灰 + 删除线（旧 ConversationCard） */
 .hig-sidebar-row[data-blocked='true'] .hig-chat-row-name {
   text-decoration: line-through;
+}
+
+/* ── 详情页（好友资料 / 群管理）──────────────────────────── */
+.hig-detail-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0 var(--sp-4);
+  text-align: center;
+}
+.hig-detail-avatar {
+  position: relative;
+  display: inline-block;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  border-radius: 50%;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.hig-detail-avatar:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.hig-detail-avatar-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tint);
+  color: #fff;
+  box-shadow: 0 0 0 3px var(--bg-grouped);
+}
+.hig-detail-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.hig-detail-bio {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hig-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) 0 var(--sp-3);
+}
+.hig-detail-segment-row {
+  flex-wrap: wrap;
+}
+.hig-detail-member-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.hig-detail-role-icon {
+  flex: none;
+  color: var(--tint);
+}
+.hig-detail-muted-icon {
+  flex: none;
+  color: var(--sys-red);
+}
+.hig-detail-notice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hig-detail-notice-meta {
+  color: var(--label-secondary);
+  font-size: var(--fs-footnote);
+}
+.hig-detail-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.hig-dialog-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (max-width: 767px) {
+  .hig-detail-segment-row .hig-row-accessory {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  /* 三个选项挤不进 310px：撑满一行、缩内边距和字号，还不够就省略号（设计系统默认 nowrap + 不可收缩） */
+  .hig-detail-segment-row .hig-segmented {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+  }
+  .hig-detail-segment-row .hig-segmented-item {
+    min-width: 0;
+    padding: 0 var(--sp-1);
+    font-size: var(--fs-footnote);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
