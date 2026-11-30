@@ -3,7 +3,6 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import ProtectedRoute from '@/features/auth/components/ProtectedRoute'
-import AppInstallPrompt from '../AppInstallPrompt'
 import LoadingAnimation from '../LoadingAnimation'
 import MaintenancePage from '../MaintenancePage'
 import SimpleLoading from '../SimpleLoading'
@@ -38,12 +37,6 @@ vi.mock('motion/react', async () => {
     AnimatePresence: ({ children }: MotionProps) => children,
   }
 })
-
-// 安装提示挂载时会去 GitHub 拉版本号：换成桩，不发请求
-vi.mock('@/lib/appInstall', () => ({
-  RELEASE_PAGE_URL: 'https://example.invalid/releases/latest',
-  fetchInstallTargets: vi.fn().mockResolvedValue(null),
-}))
 
 const CJK = /[一-鿿]/
 
@@ -91,22 +84,6 @@ describe('系统级界面在英文界面下说英文', () => {
     noChinese(container)
   })
 
-  it('AppInstallPrompt：卡片、展开项、关闭后的入口按钮', async () => {
-    localStorage.clear()
-    const { container } = render(<AppInstallPrompt />)
-
-    // 挂载时没被关过（hiddenUntil = 0）就直接弹卡片
-    expect(await screen.findByText('Install the Huanvae Chat app')).toBeInTheDocument()
-    expect(screen.getByText('Direct')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /More/ }))
-    expect(await screen.findByText('Proxy mirror')).toBeInTheDocument()
-    expect(screen.getByText('Don’t show for 7 days')).toBeInTheDocument()
-    noChinese(container)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-    expect(await screen.findByRole('button', { name: /Install app/ })).toBeInTheDocument()
-    noChinese(container)
-  })
 })
 
 describe('ProtectedRoute 的重试界面在英文界面下说英文', () => {

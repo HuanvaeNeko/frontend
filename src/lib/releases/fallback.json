@@ -1,0 +1,51 @@
+{
+  "tag": "v1.1.55",
+  "version": "1.1.55",
+  "publishedAt": "2026-10-20T14:24:23Z",
+  "htmlUrl": "https://github.com/huanwei520/Huanvae-Chat-App/releases/tag/v1.1.55",
+  "notes": "## 更新内容\n\n查看完整更新日志：https://github.com/huanwei520/Huanvae-Chat-App/commits/v1.1.55\n\n## 下载说明\n\n| 平台 | 推荐格式 |\n|------|---------|\n| Windows | `.exe` (推荐，支持自动升级) |\n| Linux | `.AppImage` (免安装) 或 `.deb` (安装到 /opt) |\n| macOS M1/M2 | `_aarch64.dmg` |\n| Android | `_android.apk` |\n\n> 📦 Linux deb 包安装到 `/opt/huanvae-chat/`，支持普通用户运行",
+  "assets": [
+    {
+      "name": "Huanvae-Chat-App_1.1.55_aarch64.dmg",
+      "url": "https://github.com/huanwei520/Huanvae-Chat-App/releases/download/v1.1.55/Huanvae-Chat-App_1.1.55_aarch64.dmg",
+      "size": 18189451,
+      "downloads": 2,
+      "digest": "sha256:1c0d4b55a8803b6a559208754603fa9c3d749d5c168e4c38829da539554fa7af",
+      "createdAt": "2026-10-20T14:24:26Z"
+    },
+    {
+      "name": "Huanvae-Chat-App_1.1.55_amd64.AppImage",
+      "url": "https://github.com/huanwei520/Huanvae-Chat-App/releases/download/v1.1.55/Huanvae-Chat-App_1.1.55_amd64.AppImage",
+      "size": 102238712,
+      "downloads": 18,
+      "digest": "sha256:e3637beae6f5701d4aede37e29fe0763a4a7ea3a1b058cb8f9d1ed0ea58ab331",
+      "createdAt": "2026-10-20T14:24:59Z"
+    },
+    {
+      "name": "Huanvae-Chat-App_1.1.55_amd64.deb",
+      "url": "https://github.com/huanwei520/Huanvae-Chat-App/releases/download/v1.1.55/Huanvae-Chat-App_1.1.55_amd64.deb",
+      "size": 12566996,
+      "downloads": 3,
+      "digest": "sha256:1ac218f506dee05c77aa93f452bdfdb510d998abe76f86f5933b9a5ece9eb336",
+      "createdAt": "2026-10-20T14:25:24Z"
+    },
+    {
+      "name": "Huanvae-Chat-App_1.1.55_android.apk",
+      "url": "https://github.com/huanwei520/Huanvae-Chat-App/releases/download/v1.1.55/Huanvae-Chat-App_1.1.55_android.apk",
+      "size": 147630461,
+      "downloads": 13,
+      "digest": "sha256:438238b4639edfcfb0d52e65ad9ee523ca98b0c18183e2666388e4d1c29d2b5f",
+      "createdAt": "2026-10-20T14:38:20Z"
+    },
+    {
+      "name": "Huanvae-Chat-App_1.1.55_x64-setup.exe",
+      "url": "https://github.com/huanwei520/Huanvae-Chat-App/releases/download/v1.1.55/Huanvae-Chat-App_1.1.55_x64-setup.exe",
+      "size": 9792651,
+      "downloads": 7,
+      "digest": "sha256:d23da43c25f133c8478e16976735df6257c23ebe738a26a82e727d3759ff5950",
+      "createdAt": "2026-10-20T14:26:59Z"
+    }
+  ],
+  "fetchedAt": "2026-11-30T00:00:00.000Z",
+  "source": "fallback"
+}

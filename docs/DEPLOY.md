@@ -96,7 +96,7 @@ bun run edge/probe.ts http://127.0.0.1:8787
 
 ### 部署后清理边缘缓存（必做）
 
-`https://huanvae.cn/` 与 `https://huanvae.cn/downloads` 的 SSR HTML 由 Cloudflare 边缘缓存 10 分钟（Cache Rule `huanvae-landing-html`，见「Cloudflare 侧配置」）。新镜像上线后，**旧 HTML 里引用的带 hash 的 `/assets/*` chunk 在新镜像里已经不存在**——只要访客拿到的还是缓存里的旧 HTML，页面就会 404 / 白屏。源站的 `Cache-Control: no-cache`（`server/htmlCacheHeaders.ts`）是为了让浏览器每次向边缘重新确认；按 Cloudflare 文档，Cache Rule 的 Edge TTL override 会忽略源站的 no-cache，边缘照常缓存 10 分钟（上线这版服务端代码后请用下面第 3 步确认仍是 HIT），所以 purge 只能显式做。
+`https://huanvae.cn/` 的 SSR HTML 由 Cloudflare 边缘缓存 10 分钟（Cache Rule `huanvae-landing-html`，见「Cloudflare 侧配置」）。`/downloads` 按 User-Agent 决定默认平台，SSR 结果因人而异，**不在**这条规则里（2026-11-30 起回源，`DYNAMIC`）。新镜像上线后，**旧 HTML 里引用的带 hash 的 `/assets/*` chunk 在新镜像里已经不存在**——只要访客拿到的还是缓存里的旧 HTML，页面就会 404 / 白屏。源站的 `Cache-Control: no-cache`（`server/htmlCacheHeaders.ts`）是为了让浏览器每次向边缘重新确认；按 Cloudflare 文档，Cache Rule 的 Edge TTL override 会忽略源站的 no-cache，边缘照常缓存 10 分钟（上线这版服务端代码后请用下面第 3 步确认仍是 HIT），所以 purge 只能显式做。
 
 每次 `docker compose up -d --build app` 之后按顺序执行：
 
@@ -105,7 +105,7 @@ bun run edge/probe.ts http://127.0.0.1:8787
 curl -s http://127.0.0.1:3210/healthz                       # 期望 ok
 curl -s http://127.0.0.1:3210/ | grep -o '<title>[^<]*' # 期望能拿到首页 HTML
 
-# 2. 清掉边缘缓存里的旧 HTML（默认就是 / 与 /downloads）
+# 2. 清掉边缘缓存里的旧 HTML（默认就是 /）
 scripts/purge-cf-cache.sh
 
 # 3. 验证：第一次 MISS，之后 HIT
@@ -124,7 +124,7 @@ curl -s -o /dev/null -D - https://huanvae.cn/ | grep -i cf-cache-status
 ## 📡 Cloudflare 侧配置
 
 - **Tunnel ingress** 用 Cloudflare 面板托管（remote-managed tunnel），把域名映射到 `http://app:3000`。
-- **落地页 HTML 边缘缓存（Cache Rule `huanvae-landing-html`，2026-11-29 新增）**：表达式 `(http.request.uri.path eq "/" or http.request.uri.path eq "/downloads") and http.request.method eq "GET" and not http.cookie contains "app-language=en-US"`；Cache eligibility = Eligible for cache，Edge TTL = Override origin 10 分钟（Free 版实测生效，不是 2 小时下限），Browser TTL = respect origin headers。实测效果：`GET /` 第二次起 `cf-cache-status: HIT`，TTFB 从 ~1.0 s 降到 ~0.26 s；带 `app-theme` 或 `app-language=zh-CN` cookie 同样 HIT（Free 版缓存键只看 URL，不因 cookie 旁路）；带 `app-language=en-US` 的请求不匹配这条规则（`DYNAMIC`，回源用英文 SSR——应用按这个 cookie 决定 SSR 语言，见 `docs/I18N.md`；2026-11-30 加的例外）；`/healthz`、`/api/*`、`/manifest.json`、`/app/*` 仍是 `DYNAMIC`，`/sw.js` 仍是 `BYPASS`，`/assets/*` 仍是 `HIT`。**每次部署后必须 purge**，见「部署后清理边缘缓存」。
+- **落地页 HTML 边缘缓存（Cache Rule `huanvae-landing-html`，2026-11-29 新增，2026-11-30 去掉 /downloads）**：表达式 `http.request.uri.path eq "/" and http.request.method eq "GET" and not http.cookie contains "app-language=en-US"`；`/downloads` 的 HTML 按 UA 选默认平台、还带版本号与时间，各人不同，不能进边缘缓存，保持 `DYNAMIC`；Cache eligibility = Eligible for cache，Edge TTL = Override origin 10 分钟（Free 版实测生效，不是 2 小时下限），Browser TTL = respect origin headers。实测效果：`GET /` 第二次起 `cf-cache-status: HIT`，TTFB 从 ~1.0 s 降到 ~0.26 s；带 `app-theme` 或 `app-language=zh-CN` cookie 同样 HIT（Free 版缓存键只看 URL，不因 cookie 旁路）；带 `app-language=en-US` 的请求不匹配这条规则（`DYNAMIC`，回源用英文 SSR——应用按这个 cookie 决定 SSR 语言，见 `docs/I18N.md`；2026-11-30 加的例外）；`/healthz`、`/api/*`、`/manifest.json`、`/app/*` 仍是 `DYNAMIC`，`/sw.js` 仍是 `BYPASS`，`/assets/*` 仍是 `HIT`。**每次部署后必须 purge**，见「部署后清理边缘缓存」。
   - 标识：zone `huanvae.cn` = `04dfd9ffd63d3fd1f76b11a82957e3de`；规则 ID `86e6f048696a4f2a9ff1d4b7cce7c196`；所在 ruleset（`http_request_cache_settings` 入口）ID `e82c0ece40824e0d90e86a8db1616e4c`。
   - 回滚（二选一，都只影响缓存行为，不影响功能）：面板 **huanvae.cn → Caching → Cache Rules → huanvae-landing-html → 禁用或删除**；或 CLI 删掉这一条规则：`cf rulesets rules delete 86e6f048696a4f2a9ff1d4b7cce7c196 --zone 04dfd9ffd63d3fd1f76b11a82957e3de --ruleset-id e82c0ece40824e0d90e86a8db1616e4c`（也可用 `cf rulesets delete e82c0ece40824e0d90e86a8db1616e4c --zone 04dfd9ffd63d3fd1f76b11a82957e3de` 删掉整个入口 ruleset，目前里面只有这一条规则）。回滚后 `/` 回到 `DYNAMIC`，每次请求都回源，只是 TTFB 变长。
 - **`/sw.js` 不需要额外的 CF 规则**：CF 默认按扩展名缓存 `.js`，但会尊重 origin 的 `Cache-Control: no-cache, no-store, must-revalidate`（`server/index.ts` 设置），边缘状态实测为 `BYPASS`。

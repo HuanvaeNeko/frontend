@@ -1,0 +1,774 @@
+/* ════════════════════════════════════════════════════════════════
+   产品窗口（ShowcaseWindow）
+   结构：.showcase > .showcase-window（外框）> .showcase-titlebar + .showcase-body
+         （玻璃 rail + 玻璃会话列表 + 实底对话面板）；.showcase-phone-slot 与窗口同级。
+   这里只定尺寸和窗口自己的样式，颜色一律用 hig.css 的令牌。
+   ════════════════════════════════════════════════════════════════ */
+
+.showcase {
+  /* 手机断点下 .hig 会把文字切到 iOS 档位、--r-window 归零（App 全屏用）；
+     这个窗口是「桌面端截图」，不管落在哪种页面布局里都锁定桌面档位。 */
+  --fs-largetitle: 26px;
+  --lh-largetitle: 32px;
+  --fs-title1: 22px;
+  --lh-title1: 26px;
+  --fs-title2: 17px;
+  --lh-title2: 22px;
+  --fs-title3: 15px;
+  --lh-title3: 20px;
+  --fs-headline: 13px;
+  --lh-headline: 16px;
+  --fs-body: 13px;
+  --lh-body: 16px;
+  --fs-callout: 12px;
+  --lh-callout: 14px;
+  --fs-subheadline: 11px;
+  --lh-subheadline: 14px;
+  --fs-footnote: 10px;
+  --lh-footnote: 12px;
+  --fs-caption: 10px;
+  --lh-caption: 12px;
+  --r-window: 18px;
+  --r-frame: 20px;
+  --showcase-rail: 60px;
+  --showcase-list: 200px;
+  --showcase-row: 52px;
+  --showcase-bubble-pad: 5px 11px;
+
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  color: var(--label);
+}
+.showcase[data-variant='hero'] {
+  height: clamp(420px, 36vw, 580px);
+}
+.showcase[data-variant='card'] {
+  --showcase-rail: 48px;
+  --showcase-list: 172px;
+  --showcase-row: 46px;
+  height: clamp(300px, 56vw, 440px);
+}
+@media (max-width: 767px) {
+  .showcase[data-variant='card'] {
+    height: clamp(300px, 96vw, 420px);
+  }
+}
+
+/* 外框：macOS 窗口材质——半透明的浅色底 + 背后壁纸模糊，叠一圈玻璃高光 */
+.showcase-window {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--r-frame);
+  background: var(--material-thin);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(160%);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    inset 0 1px 0 var(--glass-rim),
+    var(--glass-shadow);
+  transition: width var(--dur-sheet) var(--ease-sheet);
+}
+.showcase[data-scene='sync'] .showcase-window {
+  width: 64%;
+}
+
+.showcase-titlebar {
+  flex: none;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 6px 0 4px;
+}
+/* 红黄绿三个信号灯是 macOS 窗口的固定配色，不走主题令牌 */
+.showcase-traffic {
+  display: inline-flex;
+  gap: 7px;
+}
+.showcase-traffic i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--sys-gray3);
+}
+.showcase-traffic i:nth-child(1) {
+  background: #ff5f57;
+}
+.showcase-traffic i:nth-child(2) {
+  background: #febc2e;
+}
+.showcase-traffic i:nth-child(3) {
+  background: #28c840;
+}
+.showcase-title {
+  margin: 0 auto;
+}
+
+.showcase-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+/* 左侧玻璃导航轨：复用 .hig-sidebar-rail*，这里只改宽度和图标尺寸
+   （hig.css 在本文件之后加载，同优先级会输，所以一律多带一层 .showcase） */
+.showcase .showcase-rail {
+  width: var(--showcase-rail);
+  padding: 10px 9px;
+  border-radius: var(--r-sidebar);
+}
+.showcase-rail .hig-sidebar-rail-item {
+  width: 42px;
+  height: 42px;
+}
+.showcase[data-variant='card'] .showcase-rail {
+  padding: 8px 6px;
+}
+.showcase[data-variant='card'] .showcase-rail .hig-sidebar-rail-item {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+}
+.showcase[data-variant='card'] .showcase-rail .hig-sidebar-rail-item[data-selected='true']::before {
+  top: 9px;
+  bottom: 9px;
+}
+.showcase-rail-spacer {
+  flex: 1;
+}
+
+/* 中间玻璃会话列表：复用 .hig-sidebar / .hig-sidebar-rows / .hig-sidebar-row */
+.showcase .showcase-list {
+  width: var(--showcase-list);
+  border-radius: var(--r-sidebar);
+  transition:
+    width var(--dur-sheet) var(--ease-sheet),
+    opacity var(--dur-normal) var(--ease-standard);
+}
+.showcase[data-scene='sync'] .showcase-list {
+  width: 0;
+  opacity: 0;
+}
+/* 窗口窄到放不下列表时直接藏掉（手机首屏、竖着的卡片）；够宽（平板横着的卡片）再显示 */
+.showcase .showcase-list {
+  display: none;
+}
+@container (min-width: 560px) {
+  .showcase .showcase-list {
+    display: flex;
+  }
+}
+.showcase-list-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 8px;
+}
+.showcase-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--fill-tertiary);
+  color: var(--label-secondary);
+}
+.showcase-list .hig-sidebar-rows {
+  overflow: hidden;
+  padding: 0 10px 12px;
+}
+.showcase .showcase-row {
+  min-height: var(--showcase-row);
+}
+.showcase-row-avatar {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+}
+.showcase-row-avatar .hig-badge {
+  position: absolute;
+  top: -3px;
+  right: -8px;
+  box-shadow: 0 0 0 1.5px var(--bg-grouped-secondary);
+}
+.showcase-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.showcase-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.showcase-row-name {
+  flex: 1;
+  min-width: 0;
+}
+.showcase-row-time {
+  flex: none;
+}
+
+/* 右侧对话面板：实底，场景在里面交叉切换 */
+.showcase-pane {
+  border-radius: var(--r-window);
+}
+.showcase .showcase-pane-head {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 14px;
+  box-shadow: inset 0 -0.5px 0 var(--separator);
+  background: var(--bg);
+}
+.showcase-pane-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.showcase-pane-actions {
+  display: inline-flex;
+  gap: 14px;
+  color: var(--label-secondary);
+}
+.showcase-scenes {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+  container-name: showcase-scenes;
+}
+.showcase-scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* 会议里没有输入框：四格铺满，控制条压在最下面 */
+.showcase[data-scene='meeting'] .showcase-composer-wrap {
+  display: none;
+}
+/* 悬浮的玻璃输入框 */
+.showcase-composer-wrap {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  padding: 4px 12px 10px;
+}
+.showcase-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 10px;
+  border-radius: 24px;
+  color: var(--label-secondary);
+}
+.showcase-composer-text {
+  flex: 1;
+  min-width: 0;
+}
+.showcase .showcase-send {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+
+/* ─── 对话公共：消息列 / 气泡 ─── */
+.showcase-msgs {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 7px;
+  padding: 12px 16px 10px;
+  /* 顶部一条渐隐：消息多到溢出时，被裁掉的那条不会是生硬的半行 */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 12px);
+}
+/* 面板矮的时候先牺牲系统提示和署名，保证最后几条完整 */
+@container showcase-scenes (max-height: 330px) {
+  .showcase-msgs .showcase-system,
+  .showcase-msgs .showcase-msg-author {
+    display: none;
+  }
+}
+/* 面板窄（首屏右侧那种竖条）时系统提示最占行数，先去掉 */
+@container showcase-scenes (max-width: 360px) {
+  .showcase-msgs:not(.showcase-sync) .showcase-system {
+    display: none;
+  }
+}
+.showcase-system {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 90%;
+  padding: 3px 10px;
+  border-radius: var(--r-capsule);
+  background: var(--fill-secondary);
+  color: var(--label-secondary);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.showcase-msg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+.showcase-msg[data-own='true'] {
+  align-items: flex-end;
+}
+.showcase-msg-author {
+  padding: 0 4px;
+}
+.showcase-msg-meta {
+  display: inline-flex;
+  padding-right: 4px;
+}
+.showcase-msg .hig-bubble {
+  padding: var(--showcase-bubble-pad);
+  max-width: min(86%, 420px);
+}
+.showcase-mention {
+  color: var(--tint);
+  font-weight: 600;
+}
+.showcase-quote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(80%, 380px);
+  margin: 0 4px;
+  padding: 3px 8px;
+  border-left: 2px solid var(--tint);
+  border-radius: 4px;
+  background: var(--fill-quaternary);
+  color: var(--label-secondary);
+}
+.showcase-quote > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.showcase-code {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 4px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--sys-gray6);
+  color: var(--label);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 16px;
+}
+.showcase-code-lang {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--label-secondary);
+  font-family: var(--font);
+}
+.showcase-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(86%, 320px);
+  padding: 8px 12px 8px 8px;
+  border-radius: var(--r-bubble);
+  background: var(--sys-gray5);
+}
+.showcase-file-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--sys-indigo);
+  color: #fff;
+  flex: none;
+}
+.showcase-file-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+/* ─── 会议场景 ─── */
+.showcase-meeting {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 12px;
+}
+.showcase-meeting-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 8px;
+}
+.showcase-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--sys-gray5), var(--sys-gray4));
+  overflow: hidden;
+}
+.showcase-tile-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--tint);
+  opacity: 0;
+  pointer-events: none;
+}
+.showcase-tile[data-speaking='true'] .showcase-tile-ring {
+  opacity: 1;
+}
+.showcase-tile-label {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 16px);
+  padding: 3px 7px;
+  border-radius: var(--r-capsule);
+  background: color-mix(in srgb, var(--label) 48%, transparent);
+  color: var(--bg);
+  backdrop-filter: blur(8px);
+}
+.showcase-meeting-bar {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 24px;
+}
+.showcase-meeting-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--fill-secondary);
+  color: var(--label);
+}
+.showcase-meeting-btn[data-muted='true'] {
+  background: var(--fill-tertiary);
+  color: var(--label-secondary);
+}
+.showcase-meeting-btn[data-destructive='true'] {
+  background: var(--sys-red);
+  color: #fff;
+}
+.showcase-meeting-duration {
+  padding: 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ─── AI 场景 ─── */
+.showcase-ai-row {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+}
+.showcase-ai-avatar {
+  width: 28px;
+  height: 28px;
+  background: color-mix(in srgb, var(--tint) 16%, transparent);
+  color: var(--tint);
+}
+.showcase-ai-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.showcase-ai-main .hig-bubble {
+  position: relative;
+  padding: 9px 12px;
+  max-width: min(86%, 420px);
+}
+.showcase-ai-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.showcase-ai-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.showcase-ai-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--tint);
+}
+/* 「正在输入」：三个点直接坐在气泡左上角（绝对定位，淡出后不占位）；静态窗口里不显示 */
+.showcase-typing {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  position: absolute;
+  top: 9px;
+  left: 12px;
+}
+.showcase-typing i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--label-secondary);
+  animation: showcase-typing 1.2s ease-in-out infinite;
+}
+.showcase-typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.showcase-typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.showcase[data-animate='true'] .showcase-typing {
+  display: inline-flex;
+  animation: showcase-fade-out 240ms ease 1.25s forwards;
+}
+/* 气泡本身一直在（1.2s 内只有点点在跳），回答逐行升起：max-height 0 → 40px，没升起来的行不占高度 */
+.showcase[data-animate='true'] .showcase-ai-line {
+  overflow: hidden;
+  animation: showcase-line-in 420ms var(--ease-sheet) both;
+  animation-delay: calc(1.2s + var(--line-index) * 420ms);
+}
+/* 会议：四格轮流说话；静态时只有 data-speaking 的那一格亮 */
+.showcase[data-animate='true'] .showcase-tile[data-speaking='true'] .showcase-tile-ring {
+  opacity: 0;
+}
+.showcase[data-animate='true'] .showcase-tile-ring {
+  animation: showcase-speaking 5.6s ease-in-out infinite;
+  animation-delay: calc(var(--tile-index) * -1.4s);
+}
+/* 保险：就算 data-animate 因为某种原因还在，减少动态效果时也不播循环动画（信号和 LandingRoot 写的 data-reduce-motion 一致） */
+.hig[data-reduce-motion='true'] .showcase-typing,
+html.reduce-motion .showcase-typing {
+  display: none;
+}
+.hig[data-reduce-motion='true'] .showcase-typing i,
+.hig[data-reduce-motion='true'] .showcase-tile-ring,
+.hig[data-reduce-motion='true'] .showcase-ai-line,
+html.reduce-motion .showcase-typing i,
+html.reduce-motion .showcase-tile-ring,
+html.reduce-motion .showcase-ai-line {
+  animation: none;
+}
+.hig[data-reduce-motion='true'] .showcase-tile[data-speaking='true'] .showcase-tile-ring,
+html.reduce-motion .showcase-tile[data-speaking='true'] .showcase-tile-ring {
+  opacity: 1;
+}
+
+/* ─── 多端同步：窗口收窄，旁边出现手机 ─── */
+/* 手机：高 66%，按 9:19.5 的比例反推宽度；Motion 会写内联 transform，所以垂直居中用 top 而不是 translate */
+.showcase-phone-slot {
+  position: absolute;
+  top: 17%;
+  right: 3%;
+  width: 23%;
+  height: 66%;
+}
+.showcase-phone {
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+  background: var(--label);
+  box-shadow:
+    0 0 0 1px var(--separator),
+    var(--glass-shadow);
+}
+.showcase-phone-screen {
+  position: absolute;
+  inset: 5px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 21px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.showcase-phone-status {
+  position: relative;
+  flex: none;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.showcase-phone-notch {
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  width: 34%;
+  height: 12px;
+  border-radius: var(--r-capsule);
+  background: var(--label);
+  transform: translateX(-50%);
+}
+.showcase-phone-status .hig-caption {
+  position: absolute;
+  left: 10px;
+  top: 5px;
+}
+.showcase-phone-signal {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+  width: 14px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--label);
+  clip-path: polygon(0 100%, 100% 0, 100% 100%);
+}
+.showcase-phone-head {
+  flex: none;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  box-shadow: inset 0 -0.5px 0 var(--separator);
+}
+.showcase-phone-msgs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 10px;
+}
+.showcase-phone-msgs .hig-bubble {
+  font-size: 11px;
+  line-height: 14px;
+  padding: 5px 9px;
+  max-width: 85%;
+}
+.showcase-phone-msgs .hig-bubble[data-own='true'] {
+  align-self: flex-end;
+}
+.showcase-phone-composer {
+  flex: none;
+  height: 30px;
+  margin: 0 8px 8px;
+  border-radius: 15px;
+  background: var(--sys-gray5);
+}
+
+/* ─── 动画（只在 data-animate 的窗口里跑；reduced-motion 由窗口不打 data-animate 保证） ─── */
+@keyframes showcase-typing {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+@keyframes showcase-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes showcase-line-in {
+  from {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    max-height: 40px;
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes showcase-speaking {
+  0%,
+  24% {
+    opacity: 1;
+  }
+  32%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 卡片窗口太窄，放不下「窗口 + 手机」并排：同步场景只保留窗口（标题栏状态 + 系统提示已经说明同步） */
+.showcase[data-variant='card'][data-scene='sync'] .showcase-window {
+  width: 100%;
+}
+.showcase[data-variant='card'] .showcase-phone-slot {
+  display: none;
+}
+
+/* ─── 手机断点（<768）：页面切到 iOS 档位，窗口内部保持桌面尺寸，只把间距收一收 ─── */
+@media (max-width: 767px) {
+  .showcase[data-variant='card'] {
+    --showcase-bubble-pad: 4px 10px;
+  }
+  .showcase[data-variant='card'] .showcase-msgs {
+    padding: 10px 12px 8px;
+  }
+  .showcase[data-variant='card'] .showcase-pane-head {
+    padding: 4px 12px;
+  }
+  .showcase[data-variant='card'] .showcase-composer-wrap {
+    padding: 2px 10px 8px;
+  }
+  .showcase[data-variant='card'] .showcase-meeting {
+    padding: 10px 10px 10px;
+  }
+  .showcase[data-variant='card'] .showcase-meeting-btn {
+    width: 32px;
+    height: 32px;
+  }
+}

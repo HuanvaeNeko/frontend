@@ -2,15 +2,15 @@
 # 部署后清理 Cloudflare 边缘缓存里的 SSR 落地页 HTML。
 #
 # 为什么要 purge：Cloudflare Cache Rule `huanvae-landing-html`（zone huanvae.cn）把
-# https://huanvae.cn/ 与 https://huanvae.cn/downloads 的 HTML 在边缘缓存 10 分钟（Edge TTL，
+# https://huanvae.cn/ 的 HTML 在边缘缓存 10 分钟（Edge TTL，
 # 由规则覆盖源站头）。新镜像上线后，旧 HTML 里引用的带 hash 的 /assets/* chunk 在新镜像里
 # 已经不存在——只要用户拿到的是缓存里的旧 HTML，就会 404 / 白屏。所以每次
-# `docker compose up -d --build app` 并通过冒烟测试之后，必须立刻 purge 这两个 URL
+# `docker compose up -d --build app` 并通过冒烟测试之后，必须立刻 purge 这个 URL
 # （流程见 docs/DEPLOY.md 的「部署后清理边缘缓存」）。
 #
 # 用法：
-#   scripts/purge-cf-cache.sh                                   # 默认：/ 与 /downloads
-#   scripts/purge-cf-cache.sh https://huanvae.cn/downloads      # 任意 URL 列表
+#   scripts/purge-cf-cache.sh                                   # 默认：/
+#   scripts/purge-cf-cache.sh https://huanvae.cn/foo            # 任意 URL 列表
 #   scripts/purge-cf-cache.sh --all                             # 整个 zone（purge_everything，慎用）
 #
 # 凭证：只来自 cf CLI 自己的登录态（cf login）或 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID
@@ -34,7 +34,7 @@ if [[ "${1:-}" == "--all" ]]; then
 elif [[ $# -gt 0 ]]; then
   for u in "$@"; do urls+=("$u"); done
 else
-  urls=("${SITE_URL}/" "${SITE_URL}/downloads")
+  urls=("${SITE_URL}/")
 fi
 if [[ -z "$body" ]]; then
   body=$(jq -cn --args '{files: $ARGS.positional}' "${urls[@]}")

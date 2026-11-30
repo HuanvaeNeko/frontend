@@ -1,293 +1,342 @@
-'use client'
-
-import { useEffect, useState } from 'react'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Download, Globe, Laptop, Smartphone, Monitor, HardDrive, Package, Calendar, Info, ArrowLeft } from 'lucide-react'
-import { fetchReleaseInfo, type GitHubRelease, PROXY_PREFIX_URL, RELEASES_URL } from '@/lib/appInstall'
+import AppLink from '@/components/common/AppLink'
+import { Glyph, Text } from '@/features/hig/design'
 import { useI18n } from '@/i18n/I18nProvider'
+import type { AppLocale } from '@/i18n/messages'
+import { RELEASES_URL } from '@/lib/releases/endpoints'
+import { assetsFor, primaryAsset } from '@/lib/releases/normalize'
+import {
+  MIRROR_STORAGE_KEY,
+  defaultMirrorForLocale,
+  mirrorById,
+  withMirror,
+  type Mirror,
+} from '@/lib/releases/mirrors'
+import type { LatestRelease, ReleaseAsset } from '@/lib/releases/types'
 import { ROUTES } from '@/lib/routes'
-import { useRouter } from '@/lib/navigation'
+import { ChevronLeft, Globe } from 'lucide-react'
+import { useCallback, useEffect, useId, useState } from 'react'
+import { useLoaderData } from 'react-router'
+import { MoreFormats, RecommendedCard } from './AssetCards'
+import type { Translate } from './CopyButton'
+import { DownloadsRoot } from './DownloadsRoot'
+import { InstallNotes } from './InstallNotes'
+import { MirrorToggle } from './MirrorToggle'
+import { PlatformTabs, tabForPlatform, tabId, type DownloadTab } from './PlatformTabs'
+import { QrCode } from './QrCode'
+import { RetryNotice } from './RetryNotice'
+// 放在 @/features/hig/design（它引了 hig.css）之后，同优先级的覆盖才轮得到这里
+import './downloads.css'
 
-type OSTab = 'windows' | 'mac' | 'linux' | 'android' | 'web'
+/* ---------- 日期 ---------- */
 
-function formatBytes(bytes: number, decimals = 1) {
-  if (!+bytes) return '0 B'
-  const k = 1024
-  const dm = decimals < 0 ? 0 : decimals
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`
+const DATE_OPTIONS: Record<AppLocale, Intl.DateTimeFormatOptions> = {
+  'zh-CN': { year: 'numeric', month: 'long', day: 'numeric' }, // 2026年10月20日
+  'en-US': { year: 'numeric', month: 'short', day: 'numeric' }, // Oct 20, 2026
+}
+const TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23', // 不用 hour12:false：个别 locale 午夜会吐 24:00
 }
 
-// 按应用语言而不是浏览器语言格式化：否则英文界面里会出现「2026年9月23日」
-function formatDate(dateString: string, locale: string) {
-  return new Date(dateString).toLocaleDateString(locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric'
-  })
-}
-
-// GitHub 的 tag 本身通常就带 v（v1.1.52），再拼一个就成了「vv1.1.52」
-function formatTag(tag: string) {
-  return tag.startsWith('v') ? tag : `v${tag}`
-}
-
-export default function DownloadsPage() {
-  const { t, locale } = useI18n()
-  const router = useRouter()
-  const [activeTab, setActiveTab] = useState<OSTab>('windows')
-  const [release, setRelease] = useState<GitHubRelease | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    // 强制滚动到顶部
-    window.scrollTo(0, 0)
-    
-    // Detect OS
-    if (typeof navigator !== 'undefined') {
-      const ua = navigator.userAgent.toLowerCase()
-      const platform = navigator.platform.toLowerCase()
-      
-      if (platform.includes('win')) {
-        setActiveTab('windows')
-      } else if (platform.includes('mac')) {
-        setActiveTab('mac')
-      } else if (platform.includes('linux')) {
-        setActiveTab('linux')
-      } else if (ua.includes('android')) {
-        setActiveTab('android')
-      } else if (ua.includes('iphone') || ua.includes('ipad')) {
-        setActiveTab('web') // iOS users recommended to use Web
-      }
-    }
-
-    // Fetch release info
-    void fetchReleaseInfo().then((data) => {
-      setRelease(data)
-      setLoading(false)
-    })
-  }, [])
-
-  const getDownloadUrl = (url: string) => {
-    return locale === 'zh-CN' ? `${PROXY_PREFIX_URL}${url}` : url
+function formatInstant(
+  iso: string | null | undefined,
+  locale: AppLocale,
+  options: Intl.DateTimeFormatOptions,
+  timeZone: string | undefined,
+): string {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  try {
+    return new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(date)
+  } catch {
+    return ''
   }
+}
 
-  const assets = release?.assets || []
-  
-  const windowsAssets = assets.filter(a => a.name.endsWith('.exe') || a.name.endsWith('.msi'))
-  const macAssets = assets.filter(a => a.name.endsWith('.dmg') || a.name.endsWith('.app.tar.gz'))
-  const linuxAssets = assets.filter(a => a.name.endsWith('.AppImage') || a.name.endsWith('.deb') || a.name.endsWith('.rpm') || a.name.endsWith('.snap'))
-  const androidAssets = assets.filter(a => a.name.endsWith('.apk'))
+/**
+ * 服务端不知道客户端时区：首帧两边都按 UTC 算（水合一致），挂载后再换成本地时区。
+ * 只有发布时间刚好跨日时才会看到数字变一次。
+ */
+function useLocalInstant(
+  iso: string | null | undefined,
+  locale: AppLocale,
+  options: Intl.DateTimeFormatOptions,
+): string {
+  const format = useCallback(
+    (timeZone: string | undefined) => formatInstant(iso, locale, options, timeZone),
+    [iso, locale, options],
+  )
+  const [text, setText] = useState(() => format('UTC'))
+  useEffect(() => {
+    setText(format(undefined))
+  }, [format])
+  return text
+}
 
-  const renderDownloadList = (items: typeof assets, icon: React.ReactNode, primaryExt?: string) => {
-    const primary = primaryExt ? items.find(a => a.name.endsWith(primaryExt)) : items[0]
-    const others = items.filter(a => a !== primary)
+/* ---------- 下载源持久化 ---------- */
 
+function readStoredMirror(): Mirror['id'] | null {
+  try {
+    const value = localStorage.getItem(MIRROR_STORAGE_KEY)
+    return value === 'direct' || value === 'accelerated' ? value : null
+  } catch {
+    return null
+  }
+}
+
+function writeStoredMirror(id: Mirror['id']): void {
+  try {
+    localStorage.setItem(MIRROR_STORAGE_KEY, id)
+  } catch {
+    // 隐私模式等场景写不进去：这次的选择仍留在内存里，刷新后回到默认
+  }
+}
+
+/* ---------- 重试 ---------- */
+
+type ReleaseSource = LatestRelease['source']
+const RELEASE_SOURCES: readonly ReleaseSource[] = ['github', 'cache', 'fallback']
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function coerceAsset(value: unknown): ReleaseAsset | null {
+  if (!isRecord(value) || typeof value.name !== 'string' || typeof value.url !== 'string') return null
+  return {
+    name: value.name,
+    url: value.url,
+    size: typeof value.size === 'number' ? value.size : 0,
+    downloads: typeof value.downloads === 'number' ? value.downloads : 0,
+    digest: typeof value.digest === 'string' ? value.digest : null,
+    createdAt: typeof value.createdAt === 'string' ? value.createdAt : null,
+  }
+}
+
+/** 只信自己人的 /api/releases/latest，但形状还是过一遍，别把垃圾塞进页面状态。 */
+function coerceRelease(payload: unknown): LatestRelease {
+  const data = isRecord(payload) && isRecord(payload.data) ? payload.data.release : undefined
+  if (!isRecord(data) || typeof data.version !== 'string' || !Array.isArray(data.assets)) {
+    throw new Error('malformed release payload')
+  }
+  const assets = data.assets.map(coerceAsset).filter((asset): asset is ReleaseAsset => asset !== null)
+  const source = RELEASE_SOURCES.includes(data.source as ReleaseSource)
+    ? (data.source as ReleaseSource)
+    : 'github'
+  return {
+    tag: asString(data.tag),
+    version: data.version,
+    publishedAt: typeof data.publishedAt === 'string' ? data.publishedAt : null,
+    htmlUrl: asString(data.htmlUrl),
+    notes: asString(data.notes),
+    assets,
+    fetchedAt: asString(data.fetchedAt),
+    source,
+  }
+}
+
+async function fetchLatestRelease(): Promise<LatestRelease> {
+  const response = await fetch('/api/releases/latest', { cache: 'no-store', headers: { accept: 'application/json' } })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return coerceRelease(await response.json())
+}
+
+/* ---------- 子区块 ---------- */
+
+interface PanelProps {
+  t: Translate
+  locale: AppLocale
+}
+
+function PlatformPanel({
+  platform,
+  release,
+  mirror,
+  t,
+  locale,
+}: PanelProps & { platform: Exclude<DownloadTab, 'web'>; release: LatestRelease; mirror: Mirror }) {
+  const assets = assetsFor(release.assets, platform)
+  // primaryAsset 对「只有 rpm」这类组合会给 null，退回第一个能用的
+  const primary = primaryAsset(release.assets, platform) ?? assets[0]
+  const toHref = (url: string) => withMirror(url, mirror)
+
+  if (!primary) {
     return (
-      <div className="space-y-6">
-        {primary && (
-          <div className="rounded-xl border bg-gradient-to-br from-sky-50/50 to-white p-6 dark:from-sky-950/20 dark:to-slate-950/50">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <Badge className="bg-sky-500 hover:bg-sky-600">{t('landing.download.recommended')}</Badge>
-                  <span className="text-xs text-muted-foreground font-mono">{primary.name}</span>
-                </div>
-                <h4 className="text-lg font-semibold flex items-center gap-2">
-                  {icon}
-                  {t('landing.download.installer')}
-                </h4>
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1"><HardDrive size={12} /> {formatBytes(primary.size)}</span>
-                  <span className="flex items-center gap-1"><Calendar size={12} /> {formatDate(primary.created_at, locale)}</span>
-                  {primary.download_count > 0 && <span className="flex items-center gap-1"><Download size={12} /> {primary.download_count}</span>}
-                </div>
-              </div>
-              <Button size="lg" className="w-full sm:w-auto shadow-lg shadow-sky-500/20" asChild>
-                <a href={getDownloadUrl(primary.browser_download_url)} target="_blank" rel="noreferrer">
-                  <Download className="mr-2 h-5 w-5" />
-                  {t('landing.download.download')}
-                </a>
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {others.length > 0 && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {others.map(asset => (
-              <div key={asset.name} className="group relative flex items-center justify-between rounded-lg border bg-card p-4 transition-colors hover:bg-accent/50">
-                <div className="flex flex-col gap-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Package size={16} className="text-muted-foreground shrink-0" />
-                    <span className="font-medium truncate text-sm" title={asset.name}>{asset.name}</span>
-                  </div>
-                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                    <span>{formatBytes(asset.size)}</span>
-                    <span>{formatDate(asset.created_at, locale)}</span>
-                  </div>
-                </div>
-                <Button variant="ghost" size="icon" asChild className="shrink-0">
-                  <a href={getDownloadUrl(asset.browser_download_url)} target="_blank" rel="noreferrer" aria-label={`${t('landing.download.download')} ${asset.name}`}>
-                    <Download size={18} />
-                  </a>
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
+      <div className="dl-card dl-empty">
+        <Text as="p">{t('downloads.noAssets')}</Text>
+        <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="dl-link">
+          {t('downloads.releaseHistory')}
+        </a>
       </div>
     )
   }
 
   return (
-    <div className="h-full w-full bg-slate-50/50 dark:bg-slate-950/50 overflow-y-auto">
-      <div className="container mx-auto min-h-full max-w-5xl px-4 py-12 sm:py-24">
-        <div className="mb-8">
-          <Button variant="ghost" className="gap-2 pl-0 hover:bg-transparent hover:text-sky-600 dark:hover:text-sky-400" onClick={() => router.push('/')}>
-            <ArrowLeft size={20} />
-            <span className="text-base font-medium">{t('landing.download.backToHero')}</span>
-          </Button>
-        </div>
+    <div className="dl-platform" data-has-qr={platform === 'android' ? 'true' : undefined}>
+      <div className="dl-main">
+        <RecommendedCard asset={primary} platform={platform} href={toHref(primary.url)} t={t} />
+        <MoreFormats assets={assets.filter((asset) => asset.name !== primary.name)} toHref={toHref} t={t} />
+      </div>
+      {platform === 'android' ? (
+        <QrCode
+          url={toHref(primary.url)}
+          title={t('downloads.qr.title')}
+          hint={t('downloads.qr.hint')}
+          alt={t('downloads.qr.alt')}
+        />
+      ) : null}
+      <InstallNotes platform={platform} locale={locale} t={t} />
+    </div>
+  )
+}
 
-        <div className="mb-16 text-center space-y-6">
-          <div className="inline-flex items-center rounded-full border bg-white/50 px-3 py-1 text-sm font-medium text-muted-foreground backdrop-blur dark:bg-slate-900/50">
-            <Info size={14} className="mr-2" />
-            <span>{t('landing.download.latestRelease')}</span>
-          </div>
-          
-          <h1 className="text-4xl font-bold tracking-tight sm:text-6xl bg-gradient-to-br from-slate-900 to-slate-600 bg-clip-text text-transparent dark:from-white dark:to-slate-400">
-            {t('landing.download.title')}
-          </h1>
-          
-          <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
-            <p className="text-lg text-muted-foreground max-w-xl">
-              {t('landing.download.desktopDesc')}
-            </p>
-          </div>
+function WebPanel({ t, locale }: PanelProps) {
+  return (
+    <div className="dl-platform">
+      <section className="dl-card dl-web-card" aria-labelledby="dl-web-title">
+        <Text as="div" variant="title2" id="dl-web-title">
+          {t('downloads.web.title')}
+        </Text>
+        <Text as="p" variant="callout" tone="secondary" className="dl-web-description">
+          {t('downloads.web.description')}
+        </Text>
+        <AppLink
+          href={ROUTES.auth.login}
+          className="hig-btn hig-pressable dl-web-btn"
+          data-style="prominent"
+          data-size="xlarge"
+        >
+          <Glyph icon={Globe} size={20} />
+          {t('downloads.web.open')}
+        </AppLink>
+      </section>
+      <InstallNotes platform="web" locale={locale} t={t} />
+    </div>
+  )
+}
 
-          {release?.tag_name && (
-             <div className="flex items-center justify-center gap-2">
-                <Badge variant="outline" className="px-3 py-1 text-base font-normal">
-                  {formatTag(release.tag_name)}
-                </Badge>
-                {release.published_at && (
-                  <span className="text-sm text-muted-foreground">
-                    {t('landing.download.releasedOn', { date: formatDate(release.published_at, locale) })}
-                  </span>
-                )}
-             </div>
+/* ---------- 页面 ---------- */
+
+export default function DownloadsPage() {
+  const { locale, t } = useI18n()
+  const { release: initialRelease, platform } = useLoaderData<typeof import('@/app/routes/downloads').loader>()
+
+  const [release, setRelease] = useState<LatestRelease>(initialRelease)
+  const [tab, setTab] = useState<DownloadTab>(() => tabForPlatform(platform))
+  // SSR 不读 localStorage（ hydration 不一致），挂载后再套用用户上次选的下载源
+  const [storedMirror, setStoredMirror] = useState<Mirror['id'] | null>(null)
+  const [retrying, setRetrying] = useState(false)
+  const panelId = useId()
+
+  useEffect(() => {
+    setStoredMirror(readStoredMirror())
+  }, [])
+
+  const mirror = mirrorById(storedMirror ?? defaultMirrorForLocale(locale).id)
+  const chooseMirror = (next: Mirror) => {
+    setStoredMirror(next.id)
+    writeStoredMirror(next.id)
+  }
+
+  const publishedText = useLocalInstant(release.publishedAt, locale, DATE_OPTIONS[locale])
+  const fetchedAtText = useLocalInstant(release.fetchedAt, locale, TIME_OPTIONS)
+
+  const retry = async () => {
+    setRetrying(true)
+    try {
+      setRelease(await fetchLatestRelease())
+    } catch {
+      // 没拿到就维持原提示，按钮恢复可点
+    } finally {
+      setRetrying(false)
+    }
+  }
+
+  const tabLabels: Record<DownloadTab, string> = {
+    windows: t('downloads.tabs.windows'),
+    mac: t('downloads.tabs.mac'),
+    linux: t('downloads.tabs.linux'),
+    android: t('downloads.tabs.android'),
+    web: t('downloads.tabs.web'),
+  }
+
+  return (
+    <DownloadsRoot>
+      <main className="dl-page">
+        <AppLink href={ROUTES.root} className="dl-back">
+          <Glyph icon={ChevronLeft} size={17} />
+          {t('downloads.backToHome')}
+        </AppLink>
+
+        <header className="dl-header">
+          <Text as="h1" variant="largetitle" className="dl-title">
+            {t('downloads.title')}
+          </Text>
+          <div className="dl-header-row">
+            <Text as="p" variant="callout" tone="secondary" className="dl-subtitle">
+              {t('downloads.subtitle', { version: release.version, date: publishedText || '—' })}
+            </Text>
+            <MirrorToggle value={mirror} onChange={chooseMirror} t={t} />
+          </div>
+          <RetryNotice
+            release={release}
+            fetchedAtText={fetchedAtText}
+            retrying={retrying}
+            onRetry={retry}
+            t={t}
+          />
+        </header>
+
+        <PlatformTabs
+          value={tab}
+          onChange={setTab}
+          labels={tabLabels}
+          label={t('downloads.tabsLabel')}
+          panelId={panelId}
+        />
+
+        <div
+          id={panelId}
+          role="tabpanel"
+          aria-labelledby={tabId(panelId, tab)}
+          className="dl-panel"
+          // 只有切标签页时才需要重新聚焦面板内容；键盘用户从 tab 移过来有个落点
+          tabIndex={-1}
+        >
+          {tab === 'web' ? (
+            <WebPanel t={t} locale={locale} />
+          ) : (
+            <PlatformPanel platform={tab} release={release} mirror={mirror} t={t} locale={locale} />
           )}
         </div>
 
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as OSTab)} className="mx-auto max-w-4xl">
-          <div className="overflow-x-auto pb-4 sm:pb-0 scrollbar-hide">
-            <TabsList className="inline-flex w-full min-w-[500px] grid-cols-5 bg-white/50 p-1 dark:bg-slate-900/50 sm:w-full sm:min-w-0">
-              <TabsTrigger value="windows" className="py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800">
-                <Monitor size={18} className="mr-2" />
-                Windows
-              </TabsTrigger>
-              <TabsTrigger value="mac" className="py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800">
-                <Laptop size={18} className="mr-2" />
-                macOS
-              </TabsTrigger>
-              <TabsTrigger value="linux" className="py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800">
-                <Monitor size={18} className="mr-2" />
-                Linux
-              </TabsTrigger>
-              <TabsTrigger value="android" className="py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800">
-                <Smartphone size={18} className="mr-2" />
-                Android
-              </TabsTrigger>
-              <TabsTrigger value="web" className="py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800">
-                <Globe size={18} className="mr-2" />
-                Web
-              </TabsTrigger>
-            </TabsList>
-          </div>
-
-          <div className="mt-8">
-            {loading ? (
-              <div className="flex flex-col items-center justify-center py-20 space-y-4">
-                <div className="h-10 w-10 animate-spin rounded-full border-4 border-sky-500 border-t-transparent" />
-                <p className="text-muted-foreground">{t('landing.download.fetchingLatest')}</p>
-              </div>
-            ) : (
-              <div className="rounded-2xl border bg-white p-6 shadow-xl shadow-slate-200/40 dark:bg-slate-900 dark:shadow-none sm:p-8 transition-all">
-                <TabsContent value="windows" className="mt-0 space-y-6 focus-visible:outline-none">
-                  <div>
-                    <h3 className="text-xl font-semibold mb-1">{t('landing.download.windowsClient')}</h3>
-                    <p className="text-sm text-muted-foreground">{t('landing.download.windowsDesc')}</p>
-                  </div>
-                  {renderDownloadList(windowsAssets, <Monitor size={20} />, '.exe')}
-                  {windowsAssets.length === 0 && <div className="py-12 text-center text-muted-foreground">{t('landing.download.noAssets')}</div>}
-                </TabsContent>
-
-                <TabsContent value="mac" className="mt-0 space-y-6 focus-visible:outline-none">
-                  <div>
-                    <h3 className="text-xl font-semibold mb-1">{t('landing.download.macClient')}</h3>
-                    <p className="text-sm text-muted-foreground">{t('landing.download.macDesc')}</p>
-                  </div>
-                  {renderDownloadList(macAssets, <Laptop size={20} />, '.dmg')}
-                  {macAssets.length === 0 && <div className="py-12 text-center text-muted-foreground">{t('landing.download.noAssets')}</div>}
-                </TabsContent>
-
-                <TabsContent value="linux" className="mt-0 space-y-6 focus-visible:outline-none">
-                  <div>
-                    <h3 className="text-xl font-semibold mb-1">{t('landing.download.linuxClient')}</h3>
-                    <p className="text-sm text-muted-foreground">{t('landing.download.linuxDesc')}</p>
-                  </div>
-                  {renderDownloadList(linuxAssets, <Monitor size={20} />, '.AppImage')}
-                  {linuxAssets.length === 0 && <div className="py-12 text-center text-muted-foreground">{t('landing.download.noAssets')}</div>}
-                </TabsContent>
-
-                <TabsContent value="android" className="mt-0 space-y-6 focus-visible:outline-none">
-                  <div>
-                    <h3 className="text-xl font-semibold mb-1">{t('landing.download.androidClient')}</h3>
-                    <p className="text-sm text-muted-foreground">{t('landing.download.androidDesc')}</p>
-                  </div>
-                  {renderDownloadList(androidAssets, <Smartphone size={20} />, '.apk')}
-                  {androidAssets.length === 0 && <div className="py-12 text-center text-muted-foreground">{t('landing.download.noAssets')}</div>}
-                </TabsContent>
-
-                <TabsContent value="web" className="mt-0 focus-visible:outline-none">
-                  <div className="flex flex-col items-center justify-center py-12 text-center">
-                    <div className="mb-6 rounded-full bg-sky-100 p-4 dark:bg-sky-900/20">
-                      <Globe className="h-12 w-12 text-sky-600 dark:text-sky-400" />
-                    </div>
-                    <h3 className="text-2xl font-bold mb-3">{t('landing.download.webTitle')}</h3>
-                    <p className="text-muted-foreground max-w-md mb-8 leading-relaxed">
-                      {t('landing.download.webDesc')}
-                      <br />
-                      <span className="text-xs mt-2 block opacity-75">{t('landing.download.mobileHint')}</span>
-                    </p>
-                    <Button size="lg" className="rounded-full px-8" onClick={() => router.push(ROUTES.auth.login)}>
-                      {t('landing.actions.openApp')}
-                    </Button>
-                  </div>
-                </TabsContent>
-              </div>
-            )}
-          </div>
-        </Tabs>
-
-        <div className="mt-16 text-center">
-          <p className="text-sm text-muted-foreground">
-            {t('landing.download.olderVersions')}{' '}
-            <a
-              href={RELEASES_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium text-sky-600 hover:underline dark:text-sky-400"
-            >
-              {t('landing.download.releaseHistory')}
-            </a>
-          </p>
-        </div>
-      </div>
-    </div>
+        <footer className="dl-footer">
+          <Text as="span" variant="footnote" tone="secondary">
+            {t('downloads.olderVersions')}
+          </Text>{' '}
+          <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="dl-link">
+            {t('downloads.releaseHistory')}
+          </a>
+          {release.htmlUrl ? (
+            <>
+              <span className="dl-footer-sep" aria-hidden="true">
+                ·
+              </span>
+              <a href={release.htmlUrl} target="_blank" rel="noreferrer" className="dl-link">
+                {t('downloads.notesLink')}
+              </a>
+            </>
+          ) : null}
+        </footer>
+      </main>
+    </DownloadsRoot>
   )
 }

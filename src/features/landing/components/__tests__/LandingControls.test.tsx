@@ -46,7 +46,7 @@ const mountControls = () => {
 const themeButton = (name: string) => screen.getByRole('button', { name })
 
 /** 高亮块要去哪一格：第 n 个主题 = n × 36px */
-const thumbOffset = () => Number(document.querySelector<HTMLElement>('.bg-primary[aria-hidden="true"]')?.dataset.x)
+const thumbOffset = () => Number(document.querySelector<HTMLElement>('.landing-theme-thumb[aria-hidden="true"]')?.dataset.x)
 
 beforeEach(() => {
   localStorage.clear()
@@ -60,7 +60,7 @@ describe('LandingControls', () => {
     expect(themeButton('深色主题')).toHaveAttribute('aria-pressed', 'false')
     expect(themeButton('跟随系统')).toHaveAttribute('aria-pressed', 'true')
     // 高亮块同一时刻只有一块，落在第三个槽位（跟随系统）上
-    expect(document.querySelectorAll('.bg-primary[aria-hidden="true"]')).toHaveLength(1)
+    expect(document.querySelectorAll('.landing-theme-thumb[aria-hidden="true"]')).toHaveLength(1)
     expect(thumbOffset()).toBe(72)
   })
 

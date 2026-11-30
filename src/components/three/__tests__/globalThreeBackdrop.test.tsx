@@ -95,11 +95,21 @@ describe('backdropBlockedByDevice —— 受限设备不加载 three', () => {
 })
 
 describe('GlobalThreeBackdrop —— 什么时候加载 backdropScene', () => {
-  it('首页 / 桌面：空闲时加载 landing 变体，开启动效', async () => {
-    renderAt('/')
+  it('首页 / 下载页：落地页自带 HIG 壁纸 + p5 星空，下载页是同一套玻璃层，都不再叠 three 粒子', async () => {
+    const home = renderAt('/')
+    await flushIdle()
+    expect(mountBackdrop).not.toHaveBeenCalled()
+    home.unmount()
+
+    renderAt('/downloads')
+    await flushIdle()
+    expect(mountBackdrop).not.toHaveBeenCalled()
+  })
+
+  it('对照：同样的桌面条件下 /app/login 会加载（下面几条「不加载」才说明是门控在起作用）', async () => {
+    renderAt('/app/login')
     await flushIdle()
     expect(mountBackdrop).toHaveBeenCalledTimes(1)
-    expect(mountBackdrop.mock.calls[0]?.[1]).toMatchObject({ variant: 'landing', enableMotion: true })
   })
 
   it('/app 下加载 app 变体；prefers-reduced-motion 只是关动效，不是不加载', async () => {
@@ -128,24 +138,24 @@ describe('GlobalThreeBackdrop —— 什么时候加载 backdropScene', () => {
     ],
   ])('受限设备（%s）：空闲时也不加载', async (_name, constrain) => {
     constrain()
-    renderAt('/')
+    renderAt('/app/login')
     await flushIdle()
     expect(mountBackdrop).not.toHaveBeenCalled()
   })
 
   it('没有 WebGL 就不加载', async () => {
     stubWindow('WebGLRenderingContext', undefined)
-    renderAt('/')
+    renderAt('/app/login')
     await flushIdle()
     expect(mountBackdrop).not.toHaveBeenCalled()
   })
 
   it('外壳 div 照常渲染（aria-hidden、固定定位），受限设备也一样', () => {
     setNavigator('connection', { saveData: true })
-    const { container } = renderAt('/')
+    const { container } = renderAt('/app/login')
     const el = container.firstElementChild as HTMLElement
     expect(el).toHaveAttribute('aria-hidden', 'true')
     expect(el.className).toContain('pointer-events-none')
-    expect(el.style.opacity).toBe('0.56')
+    expect(el.style.opacity).toBe('0.34')
   })
 })
