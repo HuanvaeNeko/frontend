@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { stubViewport } from '@/components/shell/__tests__/viewportStub'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Friend } from '@/features/chat/api/friends'
 import { useFriendsStore } from '@/features/chat/store/friendsStore'
@@ -63,6 +64,14 @@ beforeEach(() => {
 })
 
 describe('FriendDetailPage（HIG 好友资料页）', () => {
+  it('手机布局的返回键回联系人「好友」分区（push，不走 history.back：深链 / 刷新时历史里没有列表）', async () => {
+    stubViewport(390)
+    const router = renderAt('/app/contacts/friends/bob', <FriendDetailPage userId="bob" />)
+    fireEvent.click(screen.getByTestId('friend-detail-back'))
+    await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe('/app/contacts?tab=friends'))
+    vi.unstubAllGlobals()
+  })
+
   it('渲染公开资料：备注名优先、@id、签名、昵称（有备注时才显示）、地区、成为好友时间', async () => {
     renderAt('/app/contacts/friends/bob', <FriendDetailPage userId="bob" />)
 

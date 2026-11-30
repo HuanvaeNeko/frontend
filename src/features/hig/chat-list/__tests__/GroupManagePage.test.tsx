@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { stubViewport } from '@/components/shell/__tests__/viewportStub'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import type { Group, GroupMember, GroupNotice, JoinRequest } from '@/features/chat/api/groups'
@@ -117,6 +118,14 @@ beforeEach(() => {
 })
 
 describe('GroupManagePage（HIG 群管理页）· 群主', () => {
+  it('手机布局的返回键回联系人「群」分区（push，不走 history.back）', async () => {
+    stubViewport(390)
+    const router = renderAt('/app/contacts/groups/g-1', <GroupManagePage groupId="g-1" />)
+    fireEvent.click(await screen.findByTestId('group-detail-back'))
+    await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe('/app/contacts?tab=groups'))
+    vi.unstubAllGlobals()
+  })
+
   it('渲染：资料区、入群与可见性、成员、公告、入群申请、退出 / 解散；发消息跳群会话', async () => {
     const router = renderAt('/app/contacts/groups/hiking', <GroupManagePage groupId="hiking" />)
 

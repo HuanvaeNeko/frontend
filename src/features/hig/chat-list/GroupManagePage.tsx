@@ -420,7 +420,8 @@ export function GroupManagePage({ groupId }: { groupId: string }) {
         title={text.group.manage}
         tools={
           fold === 'phone' ? (
-            <IconButton label={text.back} data-testid="group-detail-back" onClick={() => router.back()}>
+            // 手机返回键回联系人列表对应分区（push，不走 history.back：深链 / 刷新时历史里没有列表）
+            <IconButton label={text.back} data-testid="group-detail-back" onClick={() => router.push(`${ROUTES.app.contacts}?tab=groups`)}>
               <Glyph icon={ChevronLeft} size={20} />
             </IconButton>
           ) : undefined

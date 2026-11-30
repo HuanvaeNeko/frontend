@@ -128,7 +128,8 @@ export function FriendDetailPage({ userId }: { userId: string }) {
         title={t('shell.contacts.friends')}
         tools={
           fold === 'phone' ? (
-            <IconButton label={text.back} data-testid="friend-detail-back" onClick={() => router.back()}>
+            // 手机返回键回联系人列表对应分区（push，不走 history.back：深链 / 刷新时历史里没有列表）
+            <IconButton label={text.back} data-testid="friend-detail-back" onClick={() => router.push(`${ROUTES.app.contacts}?tab=friends`)}>
               <Glyph icon={ChevronLeft} size={20} />
             </IconButton>
           ) : undefined
