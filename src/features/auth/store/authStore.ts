@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
+import { fetchSessionResponse } from '../api/sessionPrefetch'
 import type { AuthStore, LoginRequest, RegisterRequest, User } from '../types/auth'
 import { toAbsoluteApiUrl } from '@/lib/apiConfig'
 import { assertEnvelopeOk, readEnvelope } from '@/lib/apiEnvelope'
@@ -241,7 +242,9 @@ export const useAuthStore = create<AuthStore>()(
         restoreSessionInFlight = (async () => {
           set({ isRestoring: true, error: null })
           try {
-            const response = await fetch('/api/session', { credentials: 'same-origin' })
+            // 优先复用 HTML 末尾内联脚本已经发出的那一次请求（见 api/sessionPrefetch.ts）：
+            // 这一问不用等 JS，早发早回来，外壳就能早一轮挂载
+            const response = await fetchSessionResponse()
 
             if (response.status === 401) {
               get().clearAuth()

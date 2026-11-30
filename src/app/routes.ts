@@ -58,4 +58,20 @@ export default [
   route('app/webrtc', 'routes/shell/legacy-redirect.tsx', { id: 'legacy-webrtc' }),
   route('app/devices', 'routes/shell/legacy-redirect.tsx', { id: 'legacy-devices' }),
   route('app/group-chat', 'routes/shell/legacy-redirect.tsx', { id: 'legacy-group-chat' }),
+
+  // ── HIG / Liquid Glass 预览版（/ui/*）──
+  // 和 /app/* 并存、互不干扰：同一套 store 和接口，只换界面。守卫在 UiShell 里，
+  // 所以登录/注册页不套 layout，其余页面各自套。见 src/features/hig/。
+  layout('routes/ui.tsx', [
+    index('routes/ui.index.tsx'),
+    route('ui/login', 'routes/ui.login.tsx'),
+    route('ui/register', 'routes/ui.register.tsx'),
+    route('ui/chat/:conversationId?', 'routes/ui.chat.tsx'),
+    route('ui/contacts', 'routes/ui.contacts.tsx'),
+    route('ui/settings', 'routes/ui.settings.tsx', [route(':section', 'routes/ui.settings.$section.tsx')]),
+    route('ui/profile', 'routes/ui.profile.tsx'),
+    route('ui/ai', 'routes/ui.ai.tsx'),
+    // 预览版还没覆盖的路径给一个去处，而不是 404
+    route('ui/*', 'routes/ui.$.tsx'),
+  ]),
 ] satisfies RouteConfig

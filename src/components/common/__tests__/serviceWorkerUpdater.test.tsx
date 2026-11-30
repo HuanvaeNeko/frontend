@@ -51,7 +51,7 @@ function setup({ controlled = true, waiting }: { controlled?: boolean; waiting?:
 }
 
 async function renderAt(path: string) {
-  const router = createMemoryRouter([{ path: '*', element: <ServiceWorkerUpdater /> }], { initialEntries: [path] })
+  const router = createMemoryRouter([{ path: '*', element: <ServiceWorkerUpdater registerDelayMs={0} /> }], { initialEntries: [path] })
   render(<RouterProvider router={router} />)
   await vi.waitFor(() => expect(container.register).toHaveBeenCalled())
   await settle()

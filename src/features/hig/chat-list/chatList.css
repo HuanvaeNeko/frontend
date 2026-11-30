@@ -1,0 +1,344 @@
+/*
+ * 会话列表栏 + 联系人页（Apple HIG / Liquid Glass 预览）的少量排版细节。
+ * 只放设计系统（hig.css）里没有的东西；颜色 / 圆角 / 字号一律引用那里的 token。
+ * 侧栏本身是玻璃，这里的所有东西都直接放在玻璃上，不再叠玻璃。
+ */
+
+/* ---------- 会话列表栏 ---------- */
+
+/* 根：桌面时在玻璃侧栏里，平板 / 手机时是不透明内容栏里的唯一内容，两种情况都要撑满高度的一列 */
+.hig-chat-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.hig-chat-list-header {
+  flex: none;
+}
+/* .hig-sidebar-list 右侧自带 10px 留白，工具栏只补 2px，左右就对称了 */
+.hig-chat-list-header .hig-toolbar {
+  padding-right: 2px;
+}
+.hig-chat-list-titlebar {
+  justify-content: space-between;
+}
+.hig-chat-list-titlebar .hig-title1 {
+  padding-left: 6px;
+}
+.hig-chat-list-search {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 头像 + 右下角未读角标（Avatar 自带 overflow:hidden，所以角标放在外层） */
+.hig-chat-avatar {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.hig-chat-unread {
+  position: absolute;
+  right: -7px;
+  bottom: -3px;
+}
+.hig-chat-row-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.hig-chat-row-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.hig-chat-row-name {
+  min-width: 0;
+}
+.hig-chat-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--r-capsule);
+  background: color-mix(in srgb, var(--tint) 12%, transparent);
+  color: var(--tint);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.hig-chat-time {
+  flex: none;
+  margin-left: auto;
+}
+.hig-chat-row-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.hig-chat-row-sub > .hig-truncate {
+  min-width: 0;
+}
+.hig-chat-pinned {
+  display: inline-flex;
+  flex: none;
+  color: var(--label-tertiary);
+}
+/* 右键 / 长按打开菜单时，行保持像 hover 一样的高亮 */
+.hig-sidebar-row[data-menu-open='true'],
+.hig-row[data-menu-open='true'] {
+  background: var(--fill-quaternary);
+}
+
+/* 空态：图标 + 标题 + 提示 */
+.hig-chat-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.hig-chat-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--fill-secondary);
+  color: var(--label-secondary);
+}
+
+/* ---------- 联系人页：分组 inset 列表 ---------- */
+
+.hig-contacts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  /* 分组列表的页面底色：白色 section 卡片浮在它上面（iOS 设置页的做法） */
+  background: var(--bg-grouped);
+}
+/* 宽屏上列表不要摊满整个内容栏（iOS / iPadOS 设置页的做法） */
+.hig-contacts-inner {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 680px;
+  min-height: 0;
+  margin: 0 auto;
+}
+.hig-contacts-header {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px var(--layout-margin) 12px;
+}
+.hig-contacts-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hig-contacts-actions {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.hig-contacts-segments {
+  align-self: flex-start;
+  width: min(100%, 360px);
+}
+.hig-contacts-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.hig-contacts-tabbar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 var(--layout-margin) 12px;
+}
+.hig-contacts-tab > .hig-pane-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.hig-contacts-list > section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* 加载失败：列表位置上的一张卡（标题 + 原因 + 重试） */
+.hig-contacts-notice {
+  flex: none;
+  padding: 0 var(--layout-margin) 12px;
+}
+/* 行尾的发消息按钮 + 向右箭头（表示点了会进入会话） */
+.hig-row-chevron {
+  color: var(--label-tertiary);
+}
+.hig-contacts-request-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.hig-contacts-request-head > .hig-truncate {
+  min-width: 0;
+}
+.hig-contacts-request-time {
+  flex: none;
+  margin-left: auto;
+}
+.hig-contacts-section-empty {
+  padding: 10px 16px 14px;
+}
+.hig-contacts-blocked {
+  color: var(--label-secondary);
+}
+.hig-contacts-request-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hig-requests-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+.hig-contacts-inline-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--sys-red) 12%, transparent);
+  color: var(--sys-red);
+  font-size: var(--fs-subheadline);
+}
+
+/* 行里的发消息按钮：不随附件文字变小 */
+.hig-row .hig-btn[data-size='small'] {
+  flex: none;
+}
+
+/* 行被 Menu 的锚点 span 包了一层，设计系统的 .hig-row + .hig-row 分隔线选不到，按同样规格补回来 */
+.hig-section > .hig-menu-anchor + .hig-menu-anchor > .hig-row::before {
+  content: '';
+  position: absolute;
+  left: var(--sp-4);
+  right: 0;
+  top: 0;
+  height: 0.5px;
+  background: var(--separator);
+  transform: scaleY(1);
+}
+
+/* ---------- Sheet 里的表单 ---------- */
+
+.hig-dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0;
+}
+.hig-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hig-dialog-label {
+  padding-left: 4px;
+  color: var(--label-secondary);
+  font-size: var(--fs-subheadline);
+  font-weight: 600;
+}
+.hig-dialog-error {
+  padding-left: 4px;
+  color: var(--sys-red);
+}
+.hig-dialog-hint {
+  padding-left: 4px;
+  color: var(--label-secondary);
+}
+.hig-dialog-search-row {
+  display: flex;
+  gap: 8px;
+}
+.hig-dialog-search-row .hig-btn {
+  height: auto;
+  align-self: stretch;
+}
+.hig-dialog-form textarea.hig-field {
+  min-height: 68px;
+  resize: vertical;
+}
+.hig-dialog-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+.hig-dialog-toggle-row .hig-toggle {
+  flex: none;
+}
+.hig-dialog-body-text {
+  color: var(--label);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+/* 手机：申请行的同意 / 拒绝换到第二行右对齐，不跟名字抢位置 */
+@media (max-width: 767px) {
+  .hig-contacts-request.hig-row {
+    flex-wrap: wrap;
+  }
+  .hig-contacts-request .hig-requests-actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+    padding-top: 4px;
+  }
+}
+
+/* 加入群：搜索结果 */
+.hig-join-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hig-join-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hig-join-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-control);
+  background: var(--fill-quaternary);
+}
+.hig-join-card-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.hig-join-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
