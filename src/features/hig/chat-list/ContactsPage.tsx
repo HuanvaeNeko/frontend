@@ -434,58 +434,281 @@ const GroupRow = memo(function GroupRow({ group, onMessage, onOpen }: { group: M
 
 function RequestsTab() {
   const { t } = useI18n()
+  const toast = useUiToast()
   const pending = useFriendsStore((s) => s.pendingRequests)
   const sent = useFriendsStore((s) => s.sentRequests)
   const isLoading = useFriendsStore((s) => s.isLoading)
   const hasLoaded = useFriendsStore((s) => s.hasLoaded)
   const error = useFriendsStore((s) => s.error)
+  // 群邀请 / 我发出的加群申请：群 store 没有对应状态，直接走 groupsApi（同 JoinGroupDialog）。
+  // null = 还没拿到第一次结果，此时整页显示骨架屏，不能先闪一下「暂无申请」。
+  const [invitations, setInvitations] = useState<GroupInvitation[] | null>(null)
+  const [invitesError, setInvitesError] = useState<string | null>(null)
+  const [invitesLoading, setInvitesLoading] = useState(false)
+  const [processingInvite, setProcessingInvite] = useState<string | null>(null)
+  // 同意了邀请但群开着入群审核：人还在待审队列里，行保留但按钮换成说明文字
+  const [pendingApproval, setPendingApproval] = useState<ReadonlySet<string>>(() => new Set())
+  const [sentGroup, setSentGroup] = useState<SentJoinRequest[] | null>(null)
+  const [sentGroupError, setSentGroupError] = useState<string | null>(null)
+  const [sentGroupLoading, setSentGroupLoading] = useState(false)
+
+  const loadInvitations = useCallback(async () => {
+    setInvitesLoading(true)
+    try {
+      setInvitations(await groupsApi.getInvitations())
+      setInvitesError(null)
+    } catch (err) {
+      setInvitations([])
+      setInvitesError(errorMessage(err, t('chat.groupList.loadInvitesFailed')))
+    } finally {
+      setInvitesLoading(false)
+    }
+  }, [t])
+
+  const loadSentGroup = useCallback(async () => {
+    setSentGroupLoading(true)
+    try {
+      setSentGroup(await groupsApi.getSentJoinRequests())
+      setSentGroupError(null)
+    } catch (err) {
+      setSentGroup([])
+      setSentGroupError(errorMessage(err, t('chat.groupList.loadSentRequestsFailed')))
+    } finally {
+      setSentGroupLoading(false)
+    }
+  }, [t])
+
+  useEffect(() => {
+    void loadInvitations()
+    void loadSentGroup()
+  }, [loadInvitations, loadSentGroup])
 
   const retry = () => {
     void useFriendsStore.getState().loadPendingRequests()
     void useFriendsStore.getState().loadSentRequests()
+    void loadInvitations()
+    void loadSentGroup()
+  }
+
+  const visibleError = hasLoaded && !isLoading ? error : null
+  const loading = !visibleError && ((isLoading && !hasLoaded) || invitations === null || sentGroup === null)
+
+  const acceptInvite = async (invitation: GroupInvitation) => {
+    const requestId = invitation.request_id
+    setProcessingInvite(requestId)
+    try {
+      await groupsApi.acceptInvitation(requestId)
+    } catch (err) {
+      // 403 是群主关了好友推荐加群（同一道门，文案见 messages 注释），其它才叫「失败」
+      const closed = err instanceof ApiError && err.status === 403
+      toast.error(t('chat.groupList.failed'), closed ? t('chat.groupList.inviteAcceptClosed') : errorMessage(err, t('chat.groupList.acceptInviteFailed')))
+      setProcessingInvite(null)
+      return
+    }
+    // 是否真的入群以群列表为准（开审核的群 accept 之后还在待审队列）
+    let joined = false
+    try {
+      await useGroupStore.getState().loadMyGroups()
+      joined = useGroupStore.getState().myGroups.some((g) => g.group_id === invitation.group_id)
+    } catch {
+      toast.success(t('chat.groupList.success'), t('chat.groupList.inviteAcceptedUnconfirmed'))
+      setProcessingInvite(null)
+      return
+    }
+    if (joined) {
+      toast.success(t('chat.groupList.success'), t('chat.groupList.joinedViaInvite'))
+      setInvitations((prev) => prev?.filter((i) => i.request_id !== requestId) ?? prev)
+    } else {
+      toast.success(t('chat.groupList.success'), t('chat.groupList.inviteAcceptedPendingApproval'))
+      setPendingApproval((prev) => new Set(prev).add(requestId))
+    }
+    setProcessingInvite(null)
+  }
+
+  const declineInvite = async (invitation: GroupInvitation) => {
+    const requestId = invitation.request_id
+    setProcessingInvite(requestId)
+    try {
+      await groupsApi.declineInvitation(requestId)
+      toast.success(t('chat.groupList.rejected'), t('chat.groupList.inviteRejected'))
+      setInvitations((prev) => prev?.filter((i) => i.request_id !== requestId) ?? prev)
+    } catch (err) {
+      toast.error(t('chat.groupList.failed'), errorMessage(err, t('chat.groupList.declineInviteFailed')))
+    } finally {
+      setProcessingInvite(null)
+    }
   }
 
   return (
     <TabBody
-      error={hasLoaded && !isLoading ? error : null}
+      error={visibleError}
       onRetry={retry}
       list={
-        <div className="hig-pane-body hig-contacts-list">
-          <section aria-label={t('shell.contacts.incomingRequests')}>
-            <SectionHeader>{t('shell.contacts.incomingRequests')}</SectionHeader>
-            {pending.length === 0 ? (
-              <div className="hig-contacts-section-empty">
-                <Text variant="subheadline" tone="secondary">
-                  {t('chat.friendList.noNewRequests')}
-                </Text>
+        loading ? (
+          <RequestsSkeleton />
+        ) : (
+          <div className="hig-pane-body hig-contacts-list">
+            <section aria-label={t('shell.contacts.incomingRequests')}>
+              <SectionHeader>{t('shell.contacts.incomingRequests')}</SectionHeader>
+              {pending.length === 0 ? (
+                <div className="hig-contacts-section-empty">
+                  <Text variant="subheadline" tone="secondary">
+                    {t('chat.friendList.noNewRequests')}
+                  </Text>
+                </div>
+              ) : (
+                <Section>
+                  {pending.map((request) => (
+                    <PendingRequestRow key={request.request_id} request={request} />
+                  ))}
+                </Section>
+              )}
+            </section>
+            <section aria-label={t('chat.groupList.groupInvites')} data-testid="group-invites">
+              <div className="hig-contacts-section-head">
+                <SectionHeader>{t('chat.groupList.groupInvites')}</SectionHeader>
+                <IconButton variant="gray" label={t('chat.groupList.refresh')} disabled={invitesLoading} onClick={() => void loadInvitations()} data-testid="invites-refresh">
+                  <Glyph icon={RefreshCw} size={17} className={invitesLoading ? 'hig-spin' : undefined} />
+                </IconButton>
               </div>
-            ) : (
-              <Section>
-                {pending.map((request) => (
-                  <PendingRequestRow key={request.request_id} request={request} />
-                ))}
-              </Section>
-            )}
-          </section>
-          <section aria-label={t('shell.contacts.sentRequests')} data-testid="sent-requests">
-            <SectionHeader>{t('shell.contacts.sentRequests')}</SectionHeader>
-            {sent.length === 0 ? (
-              <div className="hig-contacts-section-empty">
-                <Text variant="subheadline" tone="secondary">
-                  {t('chat.friendList.noSentRequests')}
-                </Text>
+              {invitesError ? <SectionErrorRow message={invitesError} title={t('chat.groupList.loadInvitesFailed')} onRetry={() => void loadInvitations()} /> : null}
+              {invitations?.length === 0 && !invitesError ? <SectionEmpty text={t('chat.groupList.noInvites')} /> : null}
+              {invitations?.length ? (
+                <Section>
+                  {invitations.map((invitation) => (
+                    <InvitationRow
+                      key={invitation.request_id}
+                      invitation={invitation}
+                      processing={processingInvite === invitation.request_id}
+                      pendingApproval={pendingApproval.has(invitation.request_id)}
+                      onAccept={() => void acceptInvite(invitation)}
+                      onDecline={() => void declineInvite(invitation)}
+                    />
+                  ))}
+                </Section>
+              ) : null}
+            </section>
+            <section aria-label={t('shell.contacts.sentRequests')} data-testid="sent-requests">
+              <SectionHeader>{t('shell.contacts.sentRequests')}</SectionHeader>
+              {sent.length === 0 ? (
+                <SectionEmpty text={t('chat.friendList.noSentRequests')} />
+              ) : (
+                <Section>
+                  {sent.map((request) => (
+                    <SentRequestRow key={request.request_id} request={request} />
+                  ))}
+                </Section>
+              )}
+            </section>
+            <section aria-label={t('chat.groupList.sentRequests')} data-testid="sent-group-requests">
+              <div className="hig-contacts-section-head">
+                <SectionHeader>{t('chat.groupList.sentRequests')}</SectionHeader>
+                <IconButton variant="gray" label={t('chat.groupList.refresh')} disabled={sentGroupLoading} onClick={() => void loadSentGroup()} data-testid="sent-group-requests-refresh">
+                  <Glyph icon={RefreshCw} size={17} className={sentGroupLoading ? 'hig-spin' : undefined} />
+                </IconButton>
               </div>
-            ) : (
-              <Section>
-                {sent.map((request) => (
-                  <SentRequestRow key={request.request_id} request={request} />
-                ))}
-              </Section>
-            )}
-          </section>
-        </div>
+              {sentGroupError ? <SectionErrorRow message={sentGroupError} title={t('chat.groupList.loadSentRequestsFailed')} onRetry={() => void loadSentGroup()} /> : null}
+              {sentGroup?.length === 0 && !sentGroupError ? <SectionEmpty text={t('chat.groupList.noSentRequests')} /> : null}
+              {sentGroup?.length ? (
+                <Section>
+                  {sentGroup.map((request) => (
+                    <SentGroupRequestRow key={request.request_id} request={request} />
+                  ))}
+                  <SectionFooter className="hig-contacts-hint">
+                    <Text variant="footnote" tone="secondary">
+                      {t('chat.groupList.sentNoWithdrawHint')}
+                    </Text>
+                  </SectionFooter>
+                </Section>
+              ) : null}
+            </section>
+          </div>
+        )
       }
     />
+  )
+}
+
+/** 首次拉取前的骨架屏（复用 UiShell 启动骨架的 `.hig-boot-*` 样式）。 */
+function RequestsSkeleton() {
+  const { t } = useI18n()
+  return (
+    <div className="hig-pane-body" role="status" aria-busy="true" aria-label={t('shell.list.loading')} data-testid="requests-loading">
+      <div className="hig-contacts-skeleton hig-contacts-list">
+        {['a', 'b', 'c', 'd', 'e', 'f'].map((key, index) => (
+          <div key={key} className="hig-boot-row">
+            <span className="hig-boot-avatar" />
+            <span className="hig-boot-lines">
+              <span className="hig-boot-line" style={{ width: `${54 + ((index * 29) % 30)}%` }} />
+              <span className="hig-boot-line hig-boot-line--short" />
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SectionEmpty({ text }: { text: string }) {
+  return (
+    <div className="hig-contacts-section-empty">
+      <Text variant="subheadline" tone="secondary">
+        {text}
+      </Text>
+    </div>
+  )
+}
+
+function SectionErrorRow({ title, message, onRetry }: { title: string; message: string; onRetry: () => void }) {
+  const { t } = useI18n()
+  return (
+    <Section>
+      <Row title={title} subtitle={message} chevron={false} accessory={<Button size="small" variant="gray" onClick={onRetry}>{t('chat.groupList.retry')}</Button>} />
+    </Section>
+  )
+}
+
+/** 群邀请行：复用好友申请行的版式，右侧换成「接受 / 拒绝」。 */
+function InvitationRow({ invitation, processing, pendingApproval, onAccept, onDecline }: { invitation: GroupInvitation; processing: boolean; pendingApproval: boolean; onAccept: () => void; onDecline: () => void }) {
+  const { t } = useI18n()
+  return (
+    <RequestRow
+      testId={`invitation-${invitation.request_id}`}
+      avatar={<UserAvatar name={invitation.group_name} src={invitation.group_avatar_url} size={36} />}
+      name={invitation.group_name}
+      subtitle={t('chat.groupList.invitedBy', { name: invitation.inviter_nickname ?? invitation.inviter_id })}
+      message={invitation.message}
+      time={invitation.created_at}
+    >
+      {pendingApproval ? (
+        <Text variant="footnote" tone="secondary" className="hig-contacts-blocked">
+          {t('chat.groupList.inviteAcceptedPendingApproval')}
+        </Text>
+      ) : (
+        <span className="hig-requests-actions">
+          <Button size="small" variant="prominent" disabled={processing} onClick={onAccept} data-testid={`accept-invite-${invitation.request_id}`}>
+            <Glyph icon={Check} size={17} />
+            {t('chat.groupList.acceptInvite')}
+          </Button>
+          <Button size="small" variant="gray" disabled={processing} onClick={onDecline} data-testid={`decline-invite-${invitation.request_id}`}>
+            <Glyph icon={X} size={17} />
+            {t('chat.groupList.declineInvite')}
+          </Button>
+        </span>
+      )}
+    </RequestRow>
+  )
+}
+
+/** 我发出的加群申请（只有 pending 一种状态，右侧徽标说明）。 */
+function SentGroupRequestRow({ request }: { request: SentJoinRequest }) {
+  const { t } = useI18n()
+  return (
+    <RequestRow testId={`sent-group-request-${request.group_id}`} avatar={<UserAvatar name={request.group_name} src={request.group_avatar_url} size={36} />} name={request.group_name} subtitle={`@${request.group_id}`} message={request.message} time={request.created_at}>
+      <span className="hig-badge" data-variant="neutral" data-testid={`sent-group-status-${request.group_id}`}>
+        {t('chat.groupList.sentStatusPending')}
+      </span>
+    </RequestRow>
   )
 }
 

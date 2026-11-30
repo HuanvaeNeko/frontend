@@ -104,10 +104,13 @@ export function ChatWindowHeader({ conversation, pending = false }: { conversati
           align="end"
           items={[
             { id: 'profile', label: text.viewProfile },
+            // 群管理页（成员 / 公告 / 入群策略）只有群才有；好友会话不出这一项
+            ...(isGroup ? [{ id: 'manage', label: t('chat.window.groupManage') }] : []),
             { id: 'call', label: text.call },
           ]}
           onSelect={(id) => {
             if (id === 'profile') router.push(profileHref)
+            if (id === 'manage') router.push(contactGroupPath(conversation.id))
             if (id === 'call') startCall()
           }}
         >

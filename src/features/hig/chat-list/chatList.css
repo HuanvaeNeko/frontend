@@ -370,6 +370,11 @@
 .hig-contacts-row-action > * {
   pointer-events: auto;
 }
+/* 分区末尾的说明文字：设计系统的 footer 只有上内边距，贴着卡片底边 */
+.hig-contacts-hint {
+  padding-bottom: var(--sp-3);
+}
+.hig-contacts-row-action .hig-row-chevron {
   pointer-events: none;
 }
 /* 分隔线：行被 .hig-contacts-row 包了一层，设计系统的 .hig-row + .hig-row 选不到了 */
@@ -399,6 +404,21 @@
 /* 已拉黑的好友：会话名置灰 + 删除线（旧 ConversationCard） */
 .hig-sidebar-row[data-blocked='true'] .hig-chat-row-name {
   text-decoration: line-through;
+}
+
+/* 申请页：分区标题右侧的刷新按钮 */
+.hig-contacts-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding-right: var(--sp-4);
+}
+.hig-spin {
+  animation: hig-spin 0.8s linear infinite;
+}
+.hig-contacts-skeleton .hig-boot-row {
+  padding: 10px var(--sp-4);
 }
 
 /* ── 详情页（好友资料 / 群管理）──────────────────────────── */
