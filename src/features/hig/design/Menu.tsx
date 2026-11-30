@@ -149,6 +149,8 @@ interface MenuSurfaceProps {
 
 const MenuSurface = forwardRef<HTMLDivElement, MenuSurfaceProps>(function MenuSurface({ id, items, activeIndex, onHover, onSelect, anchorRect, align }, ref) {
   const left = anchorRect ? (align === 'end' ? anchorRect.right : anchorRect.left) : 0
+  // z-index 必须高于 `.hig-window`（hig.css 给它 z-index: 1 压在壁纸上）：菜单是 portal 到窗口外面的，
+  // 不抬层级的话整个会被窗口盖住（在聊天窗口工具栏里打开时实测不可见）。低于 .hig-overlay 的 60。
   return (
     <LiquidGlass
       ref={ref}
