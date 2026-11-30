@@ -307,6 +307,9 @@ html.reduce-motion .landing-rise {
 .landing-hero-title {
   margin: 0;
   max-width: 16ch;
+  /* 标题只在标点处换行：默认的中文逐字断行会把「AI 助手」拆成「AI 助 / 手」，balance 再把两行拉匀 */
+  word-break: keep-all;
+  text-wrap: balance;
 }
 .landing-hero-copy .landing-hero-desc {
   margin: 0;

@@ -11,6 +11,8 @@ export default [
   route('api/session', 'routes/api.session.ts'),
   // 视频会议「加入房间」无需登录（后端唯一一个），访客拿着会议链接进来不能被 api/* 的会话校验挡掉
   route('api/webrtc/rooms/:roomId/join', 'routes/api.webrtc.join.ts'),
+  // 最新版本信息是公开数据：下载页未登录就要用，落进 `api/*` 会被会话校验挡掉
+  route('api/releases/latest', 'routes/api/releases.latest.ts'),
   route('api/*', 'routes/api.$.ts'),
   // 四条透传前缀指向同一个模块，必须各给一个 id：RR 用 (file, id) 唯一标识路由，
   // 同一文件注册多次不给 id 会报重复定义。
