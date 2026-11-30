@@ -63,10 +63,19 @@ describe('SettingsPage', () => {
   it('渲染五个分区，当前分区在分类栏里被选中', () => {
     renderSettings('appearance')
     const nav = screen.getByRole('navigation', { name: '设置' })
-    for (const label of ['外观', '通知与提醒', '账户与安全', '授权与应用', '关于']) {
-      expect(within(nav).getByRole('button', { name: label })).toBeInTheDocument()
+    // 分类是真链接（能右键新标签打开），不是 button
+    for (const [label, href] of [
+      ['外观', '/app/settings/appearance'],
+      ['通知与提醒', '/app/settings/notifications'],
+      ['账户与安全', '/app/settings/account'],
+      ['授权与应用', '/app/settings/apps'],
+      ['关于', '/app/settings/about'],
+    ] as const) {
+      const link = within(nav).getByRole('link', { name: label })
+      expect(link).toBeInTheDocument()
+      expect(link).toHaveAttribute('href', href)
     }
-    expect(within(nav).getByRole('button', { name: '外观' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: '外观' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { level: 1, name: '外观' })).toBeInTheDocument()
     expect(screen.getByTestId('ui-settings-section')).toBeInTheDocument()
   })
@@ -74,7 +83,7 @@ describe('SettingsPage', () => {
   it('点击其他分区会导航到对应的 uiSettingsPath', async () => {
     const router = renderSettings('appearance')
 
-    await fireEvent.click(screen.getByRole('button', { name: '通知与提醒' }))
+    await fireEvent.click(screen.getByRole('link', { name: '通知与提醒' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/app/settings/notifications'))
   })
