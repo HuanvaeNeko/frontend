@@ -115,11 +115,13 @@ export function ChatComposer({ disabled, wsConnected, sending, uploadProgress, o
       }
     }
     if (!content) return
+    // 消息乐观上屏的同时就清空输入框：慢网络下等发送结果期间用户接着打的字，
+    // 不能跟着上一条一起被清掉。没排进发送队列（没有会话 / 上一条还在发）时把文字放回去，
+    // 前提是用户这期间没有输入别的内容。
+    setValue('')
+    if (textareaRef.current) textareaRef.current.style.height = ''
     const ok = await onSendText(content)
-    if (ok !== false) {
-      setValue('')
-      if (textareaRef.current) textareaRef.current.style.height = ''
-    }
+    if (ok === false) setValue((current) => (current.trim() ? current : content))
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {

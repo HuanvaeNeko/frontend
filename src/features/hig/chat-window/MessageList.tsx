@@ -262,9 +262,9 @@ export function MessageList({
           aria-label={t('chat.window.loading')}
           style={{ position: 'absolute', left: 0, right: 0, bottom: bottomInset, padding: '12px var(--layout-margin)' }}
         >
-          {LOADING_BUBBLES.map((bubble) => (
+          {LOADING_BUBBLES.map((bubble, index) => (
             <span
-              key={`${bubble.side}-${bubble.wide ? 'wide' : 'normal'}`}
+              key={`${index}-${bubble.side}-${bubble.wide ? 'wide' : 'normal'}`}
               className={`hig-boot-bubble${bubble.side === 'own' ? ' hig-boot-bubble--own' : ''}${bubble.wide ? ' hig-boot-bubble--wide' : ''}`}
             />
           ))}
