@@ -1,0 +1,117 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { usePathname } from '@/lib/navigation'
+import { useAuthStore } from '@/features/auth/store/authStore'
+import RegisterPage, { passwordStrength } from '../RegisterPage'
+
+/**
+ * /ui/register（HIG 版）：字段与校验对齐旧版 RegisterForm（用户 ID ≥3、昵称必填、邮箱格式、密码 6–100、两次一致、勾选条款），
+ * 成功后 register → 自动 login → /ui/chat。
+ */
+
+function PathProbe() {
+  return <span data-testid="path">{usePathname()}</span>
+}
+
+const renderRegister = () => {
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/ui/register',
+        element: (
+          <>
+            <PathProbe />
+            <RegisterPage />
+          </>
+        ),
+      },
+      { path: '/ui/login', element: <PathProbe /> },
+      { path: '/ui/chat', element: <PathProbe /> },
+    ],
+    { initialEntries: ['/ui/register'] },
+  )
+  render(<RouterProvider router={router} />)
+  return router
+}
+
+const fill = (values: Partial<Record<'userId' | 'nickname' | 'email' | 'password' | 'confirmPassword', string>>) => {
+  const labels = { userId: '用户 ID', nickname: '昵称', email: '邮箱', password: '密码', confirmPassword: '确认密码' } as const
+  for (const [key, value] of Object.entries(values) as Array<[keyof typeof labels, string]>) {
+    fireEvent.change(screen.getByLabelText(labels[key]), { target: { value } })
+  }
+}
+
+const agree = () => fireEvent.click(screen.getByRole('checkbox', { name: /我已阅读并同意/ }))
+
+beforeEach(() => {
+  localStorage.clear()
+  useAuthStore.setState({ user: null, isAuthenticated: false, isRestoring: false, error: null, signedOutByUser: false })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('RegisterPage', () => {
+  it('passwordStrength 与旧版评分一致', () => {
+    expect(passwordStrength('abc')).toBe(1)
+    expect(passwordStrength('abcdefgh')).toBe(2)
+    expect(passwordStrength('Abcdef12!')).toBe(3)
+    expect(passwordStrength('Abcdef12')).toBe(3)
+    expect(passwordStrength('Abcdef1')).toBe(2)
+  })
+
+  it('空表单提交时显示全部校验错误，且不调用 register', async () => {
+    const register = vi.spyOn(useAuthStore.getState(), 'register')
+    renderRegister()
+
+    await fireEvent.click(screen.getByRole('button', { name: '创建账户' }))
+
+    expect(await screen.findByText('用户 ID 至少需要 3 个字符')).toBeInTheDocument()
+    expect(screen.getByText('请填写昵称')).toBeInTheDocument()
+    expect(screen.getByText('请输入有效的邮箱地址')).toBeInTheDocument()
+    expect(screen.getByText('密码长度需为 6–100 个字符')).toBeInTheDocument()
+    expect(screen.getByText('请先阅读并同意服务条款和隐私政策')).toBeInTheDocument()
+    expect(register).not.toHaveBeenCalled()
+  })
+
+  it('两次密码不一致时提示不匹配', async () => {
+    vi.spyOn(useAuthStore.getState(), 'register')
+    renderRegister()
+
+    fill({ userId: 'bob', nickname: 'Bob', email: 'bob@example.com', password: 'secret123', confirmPassword: 'secret124' })
+    agree()
+    await fireEvent.click(screen.getByRole('button', { name: '创建账户' }))
+
+    expect(await screen.findByText('密码不匹配')).toBeInTheDocument()
+  })
+
+  it('校验通过后 register 再自动 login，并跳到 /ui/chat', async () => {
+    const register = vi.spyOn(useAuthStore.getState(), 'register').mockResolvedValue(undefined)
+    const login = vi.spyOn(useAuthStore.getState(), 'login').mockResolvedValue(undefined)
+    renderRegister()
+
+    fill({ userId: ' bob ', nickname: 'Bob', email: 'bob@example.com', password: 'secret123', confirmPassword: 'secret123' })
+    agree()
+    await fireEvent.click(screen.getByRole('button', { name: '创建账户' }))
+
+    await waitFor(() =>
+      expect(register).toHaveBeenCalledWith({ user_id: 'bob', nickname: 'Bob', email: 'bob@example.com', password: 'secret123' }),
+    )
+    await waitFor(() => expect(login).toHaveBeenCalledWith({ user_id: 'bob', password: 'secret123' }))
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/ui/chat'))
+  })
+
+  it('register 抛错时在卡片内用红字展示错误', async () => {
+    vi.spyOn(useAuthStore.getState(), 'register').mockRejectedValue(new Error('用户 ID 已被占用'))
+    renderRegister()
+
+    fill({ userId: 'alice', nickname: 'Alice', email: 'alice@example.com', password: 'secret123', confirmPassword: 'secret123' })
+    agree()
+    await fireEvent.click(screen.getByRole('button', { name: '创建账户' }))
+
+    expect(await screen.findByText('用户 ID 已被占用')).toBeInTheDocument()
+    expect(screen.getByTestId('path')).toHaveTextContent('/ui/register')
+  })
+})
