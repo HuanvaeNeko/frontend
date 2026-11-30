@@ -52,10 +52,23 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: PRODUCTION_SPECS },
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: PRODUCTION_SPECS },
+    {
+      // 预热项目（见 tests/warmup.setup.ts 的注释）：先把两个服务器的首屏加载一遍，
+      // 再让下面三个项目开跑。它自己没有断言，只花一次性成本。
+      name: 'warmup',
+      testMatch: /warmup\.setup\.ts/,
+      metadata: {
+        warmupUrls: [
+          `${process.env.E2E_BASE_URL || 'http://localhost:3000'}/app/login`,
+          `${PRODUCTION_BASE_URL}/app/login`,
+        ],
+      },
+    },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: PRODUCTION_SPECS, dependencies: ['warmup'] },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: PRODUCTION_SPECS, dependencies: ['warmup'] },
     {
       name: 'production',
+      dependencies: ['warmup'],
       use: { ...devices['Desktop Chrome'], baseURL: PRODUCTION_BASE_URL },
       testMatch: PRODUCTION_SPECS,
       // 默认 30s 对这个 project 偏紧：它的用例会和 chromium/mobile 的整个设备
