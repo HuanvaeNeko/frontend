@@ -6,8 +6,8 @@ import { useAuthStore } from '@/features/auth/store/authStore'
 import RegisterPage, { passwordStrength } from '../RegisterPage'
 
 /**
- * /ui/register（HIG 版）：字段与校验对齐旧版 RegisterForm（用户 ID ≥3、昵称必填、邮箱格式、密码 6–100、两次一致、勾选条款），
- * 成功后 register → 自动 login → /ui/chat。
+ * /app/register（HIG 版）：字段与校验对齐旧版 RegisterForm（用户 ID ≥3、昵称必填、邮箱格式、密码 6–100、两次一致、勾选条款），
+ * 成功后 register → 自动 login → /app/chat。
  */
 
 function PathProbe() {
@@ -18,7 +18,7 @@ const renderRegister = () => {
   const router = createMemoryRouter(
     [
       {
-        path: '/ui/register',
+        path: '/app/register',
         element: (
           <>
             <PathProbe />
@@ -26,10 +26,10 @@ const renderRegister = () => {
           </>
         ),
       },
-      { path: '/ui/login', element: <PathProbe /> },
-      { path: '/ui/chat', element: <PathProbe /> },
+      { path: '/app/login', element: <PathProbe /> },
+      { path: '/app/chat', element: <PathProbe /> },
     ],
-    { initialEntries: ['/ui/register'] },
+    { initialEntries: ['/app/register'] },
   )
   render(<RouterProvider router={router} />)
   return router
@@ -87,7 +87,7 @@ describe('RegisterPage', () => {
     expect(await screen.findByText('密码不匹配')).toBeInTheDocument()
   })
 
-  it('校验通过后 register 再自动 login，并跳到 /ui/chat', async () => {
+  it('校验通过后 register 再自动 login，并跳到 /app/chat', async () => {
     const register = vi.spyOn(useAuthStore.getState(), 'register').mockResolvedValue(undefined)
     const login = vi.spyOn(useAuthStore.getState(), 'login').mockResolvedValue(undefined)
     renderRegister()
@@ -100,7 +100,7 @@ describe('RegisterPage', () => {
       expect(register).toHaveBeenCalledWith({ user_id: 'bob', nickname: 'Bob', email: 'bob@example.com', password: 'secret123' }),
     )
     await waitFor(() => expect(login).toHaveBeenCalledWith({ user_id: 'bob', password: 'secret123' }))
-    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/ui/chat'))
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/app/chat'))
   })
 
   it('register 抛错时在卡片内用红字展示错误', async () => {
@@ -112,6 +112,6 @@ describe('RegisterPage', () => {
     await fireEvent.click(screen.getByRole('button', { name: '创建账户' }))
 
     expect(await screen.findByText('用户 ID 已被占用')).toBeInTheDocument()
-    expect(screen.getByTestId('path')).toHaveTextContent('/ui/register')
+    expect(screen.getByTestId('path')).toHaveTextContent('/app/register')
   })
 })

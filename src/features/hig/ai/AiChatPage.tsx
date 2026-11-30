@@ -1,5 +1,5 @@
 /**
- * AI 助手页（HIG / Liquid Glass，/ui/ai）。
+ * AI 助手页（HIG / Liquid Glass，/app/ai-chat）。
  * 逻辑移植自 Fluent 版（`src/features/fluent/ai/AiChatPage.tsx`）：同样的 `aiChatApi.send` / 自定义 API 两条路径，
  * 本地会话列表（`./sessions.ts`）——后端没有会话列表接口，会话只存在浏览器里；后端不流式返回，"思考中"只是一个转圈 + 可取消。
  * 界面：会话栏与对话都画在不透明的内容面板里；底部是悬浮的 Liquid Glass 输入条（iMessage 风格）。

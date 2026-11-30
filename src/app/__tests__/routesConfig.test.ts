@@ -17,11 +17,12 @@ function ancestryOf(entries: Entry[], path: string, chain: string[] = []): strin
 
 describe('路由表', () => {
   it('视频会议页不在登录守卫后面：访客拿着会议链接也能进（后端加入房间无需登录）', () => {
-    const chain = ancestryOf(routes as Entry[], 'app/video-meeting')
-    expect(chain).not.toBeNull()
-    expect(chain).not.toContain('routes/protected-layout.tsx')
-    // 正对照：授权页仍在守卫后面，说明 ancestryOf 真的能看见守卫
-    expect(ancestryOf(routes as Entry[], 'app/oauth/authorize')).toContain('routes/protected-layout.tsx')
+    // /app/* 整棵树挂在 ui 布局下，守卫不在路由表里，而在各页面自己的 UiShell → UiProtected 里；
+    // 全屏页（会议、授权）不套 UiShell，所以没有守卫。这里确认它们直挂在布局下。
+    expect(ancestryOf(routes as Entry[], 'app/video-meeting')).toEqual(['routes/ui.tsx'])
+    const uiLayout = (routes as Entry[]).find((e) => e.file === 'routes/ui.tsx')
+    expect(uiLayout?.children?.find((c) => c.path === 'app/video-meeting')?.file).toBe('routes/ui.video-meeting.tsx')
+    expect(uiLayout?.children?.find((c) => c.path === 'app/oauth/authorize')?.file).toBe('routes/ui.oauth.authorize.tsx')
   })
 
   it('加入房间的 BFF 路由排在 api/* 之前', () => {

@@ -8,7 +8,7 @@ import { stubViewport } from '@/components/shell/__tests__/viewportStub'
 import SettingsPage from '../SettingsPage'
 
 /**
- * /ui/settings/:section（HIG 版）：左侧分类栏在 SETTINGS_SECTIONS 之间导航（uiSettingsPath），
+ * /app/settings/:section（HIG 版）：左侧分类栏在 SETTINGS_SECTIONS 之间导航（uiSettingsPath），
  * 右侧分组卡片里的开关/分段控件直接写回 settingsStore；手机折叠时分类收进标题右侧的菜单。
  */
 
@@ -24,7 +24,7 @@ const renderSettings = (section: string) => {
   const router = createMemoryRouter(
     [
       {
-        path: '/ui/settings/:section',
+        path: '/app/settings/:section',
         element: (
           <>
             <PathProbe />
@@ -32,10 +32,10 @@ const renderSettings = (section: string) => {
           </>
         ),
       },
-      { path: '/ui/profile', element: <PathProbe /> },
-      { path: '/ui/login', element: <PathProbe /> },
+      { path: '/app/profile', element: <PathProbe /> },
+      { path: '/app/login', element: <PathProbe /> },
     ],
-    { initialEntries: [`/ui/settings/${section}`] },
+    { initialEntries: [`/app/settings/${section}`] },
   )
   render(<RouterProvider router={router} />)
   return router
@@ -70,7 +70,7 @@ describe('SettingsPage', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: '通知与提醒' }))
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/ui/settings/notifications'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/settings/notifications'))
   })
 
   it('手机折叠时不画分类栏，分类在标题右侧的菜单里', async () => {

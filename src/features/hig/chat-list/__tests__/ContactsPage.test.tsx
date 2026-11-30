@@ -92,7 +92,7 @@ const segment = (name: string | RegExp) => screen.getByRole('radio', { name })
 
 describe('ContactsPage（HIG 分组列表）· 好友', () => {
   it('默认渲染好友分段：备注名优先、@id 副标题、发消息跳到会话', () => {
-    const router = renderAt('/ui/contacts', <ContactsPage />)
+    const router = renderAt('/app/contacts', <ContactsPage />)
 
     expect(screen.getByRole('heading', { level: 1, name: '联系人' })).toBeInTheDocument()
     expect(segment('好友')).toHaveAttribute('aria-checked', 'true')
@@ -104,11 +104,11 @@ describe('ContactsPage（HIG 分组列表）· 好友', () => {
     expect(screen.getByTestId('friend-carol')).toHaveTextContent('已拉黑')
 
     fireEvent.click(screen.getByTestId('friend-message-bob'))
-    expect(locationOf(router)).toBe('/ui/chat/f-bob')
+    expect(locationOf(router)).toBe('/app/chat/f-bob')
   })
 
   it('搜索框按名称 / id 过滤好友，无结果时提示', () => {
-    renderAt('/ui/contacts', <ContactsPage />)
+    renderAt('/app/contacts', <ContactsPage />)
     const search = screen.getByTestId('contacts-search')
 
     fireEvent.change(search, { target: { value: 'carol' } })
@@ -123,15 +123,15 @@ describe('ContactsPage（HIG 分组列表）· 好友', () => {
 
   it('没有好友时显示空态 + 添加好友入口', () => {
     useFriendsStore.setState({ friends: [] })
-    const router = renderAt('/ui/contacts', <ContactsPage />)
+    const router = renderAt('/app/contacts', <ContactsPage />)
     expect(screen.getByText('还没有好友')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('contacts-empty-add-friend'))
-    expect(locationOf(router)).toBe('/ui/contacts?add=friend')
+    expect(locationOf(router)).toBe('/app/contacts?add=friend')
   })
 
   it('右键删除好友 → 警告框 → removeFriend(friend_id) 并提示', async () => {
     actions.removeFriend.mockResolvedValue(undefined)
-    renderAt('/ui/contacts', <ContactsPage />)
+    renderAt('/app/contacts', <ContactsPage />)
 
     fireEvent.contextMenu(screen.getByTestId('friend-bob'))
     fireEvent.click(await screen.findByRole('menuitem', { name: '删除好友' }))
@@ -149,7 +149,7 @@ describe('ContactsPage（HIG 分组列表）· 好友', () => {
 
   it('删除失败：toast 报错、清掉 store 的 error，警告框留着', async () => {
     actions.removeFriend.mockRejectedValue(new Error('服务器开小差'))
-    renderAt('/ui/contacts', <ContactsPage />)
+    renderAt('/app/contacts', <ContactsPage />)
 
     fireEvent.contextMenu(screen.getByTestId('friend-carol'))
     fireEvent.click(await screen.findByRole('menuitem', { name: '删除好友' }))
@@ -162,15 +162,15 @@ describe('ContactsPage（HIG 分组列表）· 好友', () => {
   })
 
   it('右键「发消息」也跳到会话', async () => {
-    const router = renderAt('/ui/contacts', <ContactsPage />)
+    const router = renderAt('/app/contacts', <ContactsPage />)
     fireEvent.contextMenu(screen.getByTestId('friend-carol'))
     fireEvent.click(await screen.findByRole('menuitem', { name: '发消息' }))
-    expect(locationOf(router)).toBe('/ui/chat/f-carol')
+    expect(locationOf(router)).toBe('/app/chat/f-carol')
   })
 
   it('好友加载失败显示带「重试」的提示卡', () => {
     useFriendsStore.setState({ error: '网络错误' })
-    renderAt('/ui/contacts', <ContactsPage />)
+    renderAt('/app/contacts', <ContactsPage />)
     expect(screen.getByRole('alert')).toHaveTextContent('网络错误')
     fireEvent.click(screen.getByRole('button', { name: '重试' }))
     expect(actions.loadFriends).toHaveBeenCalledTimes(1)
@@ -179,10 +179,10 @@ describe('ContactsPage（HIG 分组列表）· 好友', () => {
 
 describe('ContactsPage · 分段导航', () => {
   it('点击分段用 replace 改写 ?tab=，回到好友时去掉参数', () => {
-    const router = renderAt('/ui/contacts', <ContactsPage />)
+    const router = renderAt('/app/contacts', <ContactsPage />)
 
     fireEvent.click(segment('群聊'))
-    expect(locationOf(router)).toBe('/ui/contacts?tab=groups')
+    expect(locationOf(router)).toBe('/app/contacts?tab=groups')
     expect(segment('群聊')).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByTestId('contacts-groups')).toBeInTheDocument()
     expect(screen.getByTestId('group-hiking')).toHaveTextContent('周末徒步群')
@@ -191,40 +191,40 @@ describe('ContactsPage · 分段导航', () => {
     expect(screen.getByTestId('group-bookclub')).toHaveTextContent('成员')
 
     fireEvent.click(segment('好友'))
-    expect(locationOf(router)).toBe('/ui/contacts')
+    expect(locationOf(router)).toBe('/app/contacts')
     expect(screen.getByTestId('contacts-friends')).toBeInTheDocument()
   })
 
   it('群行「发消息」跳到对应会话', () => {
-    const router = renderAt('/ui/contacts?tab=groups', <ContactsPage />)
+    const router = renderAt('/app/contacts?tab=groups', <ContactsPage />)
     fireEvent.click(screen.getByTestId('group-message-hiking'))
-    expect(locationOf(router)).toBe('/ui/chat/g-hiking')
+    expect(locationOf(router)).toBe('/app/chat/g-hiking')
   })
 
   it('?tab=groups 直接进入群分段，入口按钮打开对应对话框', () => {
-    const router = renderAt('/ui/contacts?tab=groups', <ContactsPage />)
+    const router = renderAt('/app/contacts?tab=groups', <ContactsPage />)
     expect(segment('群聊')).toHaveAttribute('aria-checked', 'true')
     expect(screen.queryByTestId('contacts-add-friend')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId('contacts-join-group'))
-    expect(locationOf(router)).toBe('/ui/contacts?tab=groups&add=join-group')
+    expect(locationOf(router)).toBe('/app/contacts?tab=groups&add=join-group')
   })
 
   it('?tab=groups&add=create-group：群分段的「创建群聊」按钮', () => {
-    const router = renderAt('/ui/contacts?tab=groups', <ContactsPage />)
+    const router = renderAt('/app/contacts?tab=groups', <ContactsPage />)
     fireEvent.click(screen.getByTestId('contacts-create-group'))
-    expect(locationOf(router)).toBe('/ui/contacts?tab=groups&add=create-group')
+    expect(locationOf(router)).toBe('/app/contacts?tab=groups&add=create-group')
   })
 
   it('切分段时丢掉 ?add=（不让上一个分段的对话框跟着过来）', () => {
-    const router = renderAt('/ui/contacts?tab=groups&add=join-group', <ContactsPage />)
+    const router = renderAt('/app/contacts?tab=groups&add=join-group', <ContactsPage />)
     fireEvent.click(segment(/^申请/))
-    expect(locationOf(router)).toBe('/ui/contacts?tab=requests')
+    expect(locationOf(router)).toBe('/app/contacts?tab=requests')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('群分段搜索按群名 / id 过滤', () => {
-    renderAt('/ui/contacts?tab=groups', <ContactsPage />)
+    renderAt('/app/contacts?tab=groups', <ContactsPage />)
     fireEvent.change(screen.getByTestId('contacts-search'), { target: { value: 'bookclub' } })
     expect(screen.queryByTestId('group-hiking')).not.toBeInTheDocument()
     expect(screen.getByTestId('group-bookclub')).toBeInTheDocument()
@@ -235,7 +235,7 @@ describe('ContactsPage · 分段导航', () => {
   it('?tab=requests：收到的好友申请可同意 / 拒绝，我发出的只读，分段上带待处理数', async () => {
     actions.approveFriendRequest.mockResolvedValue(undefined)
     actions.rejectFriendRequest.mockResolvedValue(undefined)
-    renderAt('/ui/contacts?tab=requests', <ContactsPage />)
+    renderAt('/app/contacts?tab=requests', <ContactsPage />)
 
     expect(segment(/申请/)).toHaveTextContent('1')
     const dave = screen.getByTestId('pending-request-dave')
@@ -260,7 +260,7 @@ describe('ContactsPage · 分段导航', () => {
 
   it('同意 / 拒绝失败时 toast 报错', async () => {
     actions.approveFriendRequest.mockRejectedValue(new Error('boom'))
-    renderAt('/ui/contacts?tab=requests', <ContactsPage />)
+    renderAt('/app/contacts?tab=requests', <ContactsPage />)
     fireEvent.click(screen.getByTestId('approve-dave'))
     await waitFor(() => expect(hoisted.toast.error).toHaveBeenCalledWith('失败', 'boom'))
     await waitFor(() => expect(screen.getByTestId('approve-dave')).toBeEnabled())
@@ -268,7 +268,7 @@ describe('ContactsPage · 分段导航', () => {
 
   it('申请列表为空时两节都显示空提示', () => {
     useFriendsStore.setState({ pendingRequests: [], sentRequests: [] })
-    renderAt('/ui/contacts?tab=requests', <ContactsPage />)
+    renderAt('/app/contacts?tab=requests', <ContactsPage />)
     expect(screen.getByText('暂无新的好友请求')).toBeInTheDocument()
     expect(screen.getByText('暂无已发送的请求')).toBeInTheDocument()
     expect(screen.queryByTestId('sent-requests')).toBeInTheDocument()
@@ -278,7 +278,7 @@ describe('ContactsPage · 分段导航', () => {
 describe('ContactsPage · URL 驱动的对话框（Sheet）', () => {
   it('?add=friend：空 ID 不发请求；填好后调用 sendFriendRequest 并用 replace 去掉参数', async () => {
     actions.sendFriendRequest.mockResolvedValue(undefined)
-    const router = renderAt('/ui/contacts?add=friend', <ContactsPage />)
+    const router = renderAt('/app/contacts?add=friend', <ContactsPage />)
 
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('添加好友')).toBeInTheDocument()
@@ -294,13 +294,13 @@ describe('ContactsPage · URL 驱动的对话框（Sheet）', () => {
 
     await waitFor(() => expect(actions.sendFriendRequest).toHaveBeenCalledWith('dave', '我是鲍勃'))
     expect(hoisted.toast.success).toHaveBeenCalledWith('成功', '好友请求已发送')
-    await waitFor(() => expect(locationOf(router)).toBe('/ui/contacts'))
+    await waitFor(() => expect(locationOf(router)).toBe('/app/contacts'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('?tab=groups&add=create-group：空名称被拦下；成功后 createGroup(名称, 描述, 审核) 并回到群分段', async () => {
     actions.createGroup.mockResolvedValue({ group_id: 'g-new', group_name: '新群', created_at: '2026-05-03T00:00:00Z' })
-    const router = renderAt('/ui/contacts?tab=groups&add=create-group', <ContactsPage />)
+    const router = renderAt('/app/contacts?tab=groups&add=create-group', <ContactsPage />)
 
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('创建群聊')).toBeInTheDocument()
@@ -317,7 +317,7 @@ describe('ContactsPage · URL 驱动的对话框（Sheet）', () => {
 
     await waitFor(() => expect(actions.createGroup).toHaveBeenCalledWith('新群', undefined, false))
     expect(hoisted.toast.success).toHaveBeenCalledWith('成功', '群聊创建成功')
-    await waitFor(() => expect(locationOf(router)).toBe('/ui/contacts?tab=groups'))
+    await waitFor(() => expect(locationOf(router)).toBe('/app/contacts?tab=groups'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
@@ -325,7 +325,7 @@ describe('ContactsPage · URL 驱动的对话框（Sheet）', () => {
     hoisted.searchGroups.mockResolvedValue([CARD])
     hoisted.applyToJoin.mockResolvedValue({ status: 'joined', message: 'ok' })
     actions.loadMyGroups.mockResolvedValue(undefined)
-    const router = renderAt('/ui/contacts?tab=groups&add=join-group', <ContactsPage />)
+    const router = renderAt('/app/contacts?tab=groups&add=join-group', <ContactsPage />)
 
     await screen.findByRole('dialog')
     const keyword = screen.getByTestId('join-group-keyword')
@@ -344,14 +344,14 @@ describe('ContactsPage · URL 驱动的对话框（Sheet）', () => {
     await waitFor(() => expect(hoisted.applyToJoin).toHaveBeenCalledWith('hiking', 'search', '想一起爬山'))
     await waitFor(() => expect(actions.loadMyGroups).toHaveBeenCalledTimes(1))
     expect(hoisted.toast.success).toHaveBeenCalledWith('成功', '加入群聊成功')
-    await waitFor(() => expect(locationOf(router)).toBe('/ui/contacts?tab=groups'))
+    await waitFor(() => expect(locationOf(router)).toBe('/app/contacts?tab=groups'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('?add=join-group：群主关闭搜索加群（403）时按状态码提示', async () => {
     hoisted.searchGroups.mockResolvedValue([CARD])
     hoisted.applyToJoin.mockRejectedValue(new ApiError('Forbidden', { status: 403, endpoint: '/api/groups/hiking/apply' }))
-    renderAt('/ui/contacts?tab=groups&add=join-group', <ContactsPage />)
+    renderAt('/app/contacts?tab=groups&add=join-group', <ContactsPage />)
 
     const keyword = await screen.findByTestId('join-group-keyword')
     fireEvent.change(keyword, { target: { value: '徒步群' } })
@@ -364,10 +364,10 @@ describe('ContactsPage · URL 驱动的对话框（Sheet）', () => {
   })
 
   it('对话框里的「取消」按钮关闭对话框并去掉 ?add=', async () => {
-    const router = renderAt('/ui/contacts?add=friend', <ContactsPage />)
+    const router = renderAt('/app/contacts?add=friend', <ContactsPage />)
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
-    await waitFor(() => expect(locationOf(router)).toBe('/ui/contacts'))
+    await waitFor(() => expect(locationOf(router)).toBe('/app/contacts'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     cleanup()
   })

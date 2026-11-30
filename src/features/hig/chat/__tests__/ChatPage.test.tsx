@@ -56,7 +56,7 @@ function RoutedChatPage() {
 }
 
 function renderPage(path: string) {
-  const router = createMemoryRouter([{ path: '/ui/chat/:conversationId?', element: <RoutedChatPage /> }], { initialEntries: [path] })
+  const router = createMemoryRouter([{ path: '/app/chat/:conversationId?', element: <RoutedChatPage /> }], { initialEntries: [path] })
   render(<RouterProvider router={router} />)
 }
 
@@ -78,25 +78,25 @@ describe('provisionalConversation', () => {
 
 describe('ChatPage（HIG）', () => {
   it('资料还在路上、URL 里有会话 id：先挂聊天窗 + 临时会话，消息请求不用等好友列表', () => {
-    renderPage('/ui/chat/f-bob')
+    renderPage('/app/chat/f-bob')
     expect(screen.getByTestId('window-stub').textContent).toBe('provisional:friend:bob')
     expect(screen.getByTestId('list-stub').textContent).toBe('f-bob')
   })
 
   it('资料到了：聊天窗自己改读 store 里的真会话，临时会话继续带着兜底（防 convKey 闪空重拉）', () => {
     routeState.status = 'ready'
-    renderPage('/ui/chat/f-bob')
+    renderPage('/app/chat/f-bob')
     // 聊天窗内部是 `selected ?? provisional`；这里只断言 provisional 仍在传
     expect(screen.getByTestId('window-stub').textContent).toBe('provisional:friend:bob')
   })
 
   it('URL 里的 id 解析不出来：不硬挂聊天窗，照旧整栏等', () => {
-    renderPage('/ui/chat/conv-a-b')
+    renderPage('/app/chat/conv-a-b')
     expect(screen.queryByTestId('window-stub')).toBeNull()
   })
 
   it('没选会话：桌面下列表和空态并排', () => {
-    renderPage('/ui/chat')
+    renderPage('/app/chat')
     expect(screen.getByTestId('list-stub').textContent).toBe('none')
     expect(screen.queryByTestId('window-stub')).toBeNull()
   })

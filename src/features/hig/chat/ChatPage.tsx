@@ -23,7 +23,7 @@ export function provisionalConversation(conversationId: string): Conversation | 
 }
 
 /**
- * `/ui/chat` 与 `/ui/chat/:conversationId` 共用这一页，断点规则和现网的 AppShell 一致：
+ * `/app/chat` 与 `/app/chat/:conversationId` 共用这一页，断点规则和现网的 AppShell 一致：
  * ≥1024 三栏（导航 + 列表 + 会话）；更窄的视口列表和会话二选一——没选会话看列表，
  * 选了看会话。选中态的唯一真值仍然是 URL（`useRouteConversation`）。
  *

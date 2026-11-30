@@ -81,7 +81,7 @@ async function chooseNew(item: string) {
 
 describe('ConversationListPane（HIG 侧栏列表）', () => {
   it('渲染会话行：名称、预览、时间、未读角标、置顶标记', () => {
-    renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    renderAt('/app/chat', <ConversationListPane selectedId={null} />)
 
     const bob = screen.getByTestId('conversation-f-bob')
     expect(within(bob).getByText('Bob')).toBeInTheDocument()
@@ -105,7 +105,7 @@ describe('ConversationListPane（HIG 侧栏列表）', () => {
   })
 
   it('置顶会话排在最前，各有「置顶」「消息」小节标题', () => {
-    renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    renderAt('/app/chat', <ConversationListPane selectedId={null} />)
     const rows = screen.getAllByTestId(/^conversation-(f|g)-/)
     expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['conversation-f-bob', 'conversation-f-carol', 'conversation-g-hiking'])
     const list = screen.getByTestId('conversation-list')
@@ -117,13 +117,13 @@ describe('ConversationListPane（HIG 侧栏列表）', () => {
 
   it('没有置顶会话时不显示「置顶」小节', () => {
     hoisted.conversations = { conversations: [ALICE_BOT, HIKING], status: 'ready' }
-    renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    renderAt('/app/chat', <ConversationListPane selectedId={null} />)
     expect(screen.queryByText('置顶')).not.toBeInTheDocument()
     expect(screen.getByText('消息')).toBeInTheDocument()
   })
 
   it('行是可聚焦的按钮，选中行带 data-selected / aria-current', () => {
-    renderAt('/ui/chat', <ConversationListPane selectedId="g-hiking" />)
+    renderAt('/app/chat', <ConversationListPane selectedId="g-hiking" />)
 
     const selected = screen.getByTestId('conversation-g-hiking')
     expect(selected.tagName).toBe('BUTTON')
@@ -134,13 +134,13 @@ describe('ConversationListPane（HIG 侧栏列表）', () => {
   })
 
   it('点击行跳转到对应会话', () => {
-    const router = renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    const router = renderAt('/app/chat', <ConversationListPane selectedId={null} />)
     fireEvent.click(screen.getByTestId('conversation-g-hiking'))
-    expect(locationOf(router)).toBe('/ui/chat/g-hiking')
+    expect(locationOf(router)).toBe('/app/chat/g-hiking')
   })
 
   it('搜索框按名称 / 预览过滤，无结果时显示提示，搜索时不显示小节标题', () => {
-    renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    renderAt('/app/chat', <ConversationListPane selectedId={null} />)
     const search = screen.getByTestId('list-search')
 
     fireEvent.change(search, { target: { value: '爬山' } })
@@ -159,7 +159,7 @@ describe('ConversationListPane（HIG 侧栏列表）', () => {
   })
 
   it('右键菜单：取消置顶 / 置顶 调用 pinnedStore.toggle', async () => {
-    renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    renderAt('/app/chat', <ConversationListPane selectedId={null} />)
 
     fireEvent.contextMenu(screen.getByTestId('conversation-f-bob'))
     expect(await screen.findByRole('menu')).toBeInTheDocument()
@@ -174,7 +174,7 @@ describe('ConversationListPane（HIG 侧栏列表）', () => {
   })
 
   it('键盘（ContextMenu 键 / Shift+F10）也能打开菜单并置顶，关闭后焦点回到行上', async () => {
-    renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    renderAt('/app/chat', <ConversationListPane selectedId={null} />)
     const hiking = screen.getByTestId('conversation-g-hiking')
 
     fireEvent.keyDown(hiking, { key: 'ContextMenu' })
@@ -188,7 +188,7 @@ describe('ConversationListPane（HIG 侧栏列表）', () => {
   })
 
   it('触屏长按行也能打开菜单，提前抬起则取消', async () => {
-    renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    renderAt('/app/chat', <ConversationListPane selectedId={null} />)
     const row = screen.getByTestId('conversation-g-hiking')
 
     // 按下后不到 500ms 就抬起 → 不开菜单
@@ -209,7 +209,7 @@ describe('ConversationListPane（HIG 侧栏列表）', () => {
   }, 10000)
 
   it('右键「标记已读」按会话类型调用 markConversationRead，无未读时禁用', async () => {
-    renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    renderAt('/app/chat', <ConversationListPane selectedId={null} />)
 
     fireEvent.contextMenu(screen.getByTestId('conversation-g-hiking'))
     fireEvent.click(await screen.findByRole('menuitem', { name: '标记已读' }))
@@ -226,7 +226,7 @@ describe('ConversationListPane（HIG 侧栏列表）', () => {
   })
 
   it('pointerdown 落在菜单项上不会提前卸载菜单（真实鼠标先 pointerdown 再 click）', async () => {
-    renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    renderAt('/app/chat', <ConversationListPane selectedId={null} />)
     fireEvent.contextMenu(screen.getByTestId('conversation-f-bob'))
     const menu = await screen.findByRole('menu')
     // 菜单在 portal 里；真实鼠标是先 pointerdown 再 click，pointerdown 落在菜单上不能把菜单卸载掉
@@ -236,21 +236,21 @@ describe('ConversationListPane（HIG 侧栏列表）', () => {
   })
 
   it('「新建」菜单跳到联系人页并带上对应参数', async () => {
-    const router = renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    const router = renderAt('/app/chat', <ConversationListPane selectedId={null} />)
 
     await chooseNew('添加好友')
-    expect(locationOf(router)).toBe('/ui/contacts?add=friend')
+    expect(locationOf(router)).toBe('/app/contacts?add=friend')
 
     await chooseNew('创建群聊')
-    expect(locationOf(router)).toBe('/ui/contacts?tab=groups&add=create-group')
+    expect(locationOf(router)).toBe('/app/contacts?tab=groups&add=create-group')
 
     await chooseNew('加入群聊')
-    expect(locationOf(router)).toBe('/ui/contacts?tab=groups&add=join-group')
+    expect(locationOf(router)).toBe('/app/contacts?tab=groups&add=join-group')
   })
 
   it('加载中显示骨架行；没有会话时显示空态和添加好友入口', () => {
     hoisted.conversations = { conversations: [], status: 'loading' }
-    renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    renderAt('/app/chat', <ConversationListPane selectedId={null} />)
     // 不再整栏转圈：按真实会话行的形状画骨架
     const loading = screen.getByRole('status')
     expect(loading).toHaveAttribute('aria-label', '加载中...')
@@ -259,15 +259,15 @@ describe('ConversationListPane（HIG 侧栏列表）', () => {
     cleanup()
 
     hoisted.conversations = { conversations: [], status: 'ready' }
-    const router = renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    const router = renderAt('/app/chat', <ConversationListPane selectedId={null} />)
     expect(screen.getByText('还没有会话，先去添加好友或创建群聊')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('list-empty-add-friend'))
-    expect(locationOf(router)).toBe('/ui/contacts?add=friend')
+    expect(locationOf(router)).toBe('/app/contacts?add=friend')
   })
 
   it('任一 store 出错时显示错误空态，重试同时重新拉好友和群', () => {
     useFriendsStore.setState({ error: '网络错误' })
-    renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    renderAt('/app/chat', <ConversationListPane selectedId={null} />)
 
     expect(screen.getByText('加载失败')).toBeInTheDocument()
     expect(screen.getByText('网络错误')).toBeInTheDocument()
@@ -278,7 +278,7 @@ describe('ConversationListPane（HIG 侧栏列表）', () => {
 
   it('群 store 出错同样进入错误态', () => {
     useGroupStore.setState({ error: '群列表挂了' })
-    renderAt('/ui/chat', <ConversationListPane selectedId={null} />)
+    renderAt('/app/chat', <ConversationListPane selectedId={null} />)
     expect(screen.getByText('加载失败')).toBeInTheDocument()
     expect(screen.getByText('群列表挂了')).toBeInTheDocument()
     expect(screen.queryByTestId('conversation-list')).not.toBeInTheDocument()

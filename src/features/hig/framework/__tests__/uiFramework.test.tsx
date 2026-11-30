@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ProtectedRoute from '@/features/auth/components/ProtectedRoute'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { useProfileStore } from '@/features/profile/store/profileStore'
-import { UiNotCoveredPage } from '../UiNotCoveredPage'
 import { UI_ROUTES } from '../routes'
 import { UiRoot } from '../UiRoot'
 import { UiBootFallback, UiShell } from '../UiShell'
@@ -44,16 +43,16 @@ describe('ProtectedRoute 的预览版选项', () => {
   it('未登录时跳到指定的登录页并带 next', async () => {
     useAuthStore.setState({ user: null, isAuthenticated: false, isRestoring: false, error: null })
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401, headers: { 'Content-Type': 'application/json' } })))
-    renderAt('/ui/settings/appearance', [
+    renderAt('/app/settings/appearance', [
       {
-        path: '/ui/settings/:section',
+        path: '/app/settings/:section',
         element: (
           <ProtectedRoute unauthenticatedRoute={UI_ROUTES.auth.login} fallback={<div>预览版占位</div>}>
             <div>受保护</div>
           </ProtectedRoute>
         ),
       },
-      { path: '/ui/login', element: <div>登录页</div> },
+      { path: '/app/login', element: <div>登录页</div> },
     ])
     expect(screen.getByText('预览版占位')).toBeTruthy()
     await waitFor(() => expect(screen.getByText('登录页')).toBeTruthy())
@@ -97,7 +96,7 @@ describe('UiBootFallback', () => {
     expect(boot).toBeTruthy()
     expect(boot.getAttribute('role')).toBe('status')
     expect(boot.querySelector('.hig-boot-rail.hig-glass')).toBeTruthy()
-    expect(boot.querySelectorAll('.hig-boot-tile')).toHaveLength(4)
+    expect(boot.querySelectorAll('.hig-boot-tile')).toHaveLength(8)
     expect(boot.querySelector('.hig-boot-sidebar')).toBeNull()
     expect(boot.querySelector('.hig-boot-pane-list')).toBeNull()
     expect(boot.querySelector('.hig-boot-card')).toBeTruthy()
@@ -143,9 +142,9 @@ describe('UiBootFallback', () => {
 describe('UiShell', () => {
   it('桌面：玻璃导航轨四项，当前页带 aria-current；列表栏按需出现', () => {
     stubViewport(1280)
-    renderAt('/ui/chat', [
+    renderAt('/app/chat', [
       {
-        path: '/ui/chat',
+        path: '/app/chat',
         element: (
           <UiShell list={<div>列表栏</div>}>
             <div>内容栏</div>
@@ -168,7 +167,7 @@ describe('UiShell', () => {
 
   it('手机：没有导航轨，底部标签栏四枚 tab', () => {
     stubViewport(390)
-    renderAt('/ui/contacts', [{ path: '/ui/contacts', element: <UiShell><div>联系人</div></UiShell> }])
+    renderAt('/app/contacts', [{ path: '/app/contacts', element: <UiShell><div>联系人</div></UiShell> }])
     expect(screen.queryByTestId('ui-rail')).toBeNull()
     const tabs = screen.getAllByRole('tab')
     expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual(['消息', '联系人', 'AI 助手', '设置'])
@@ -181,14 +180,14 @@ describe('UiShell', () => {
     stubViewport(1280)
     const logout = vi.fn(async () => {})
     useAuthStore.setState({ logout })
-    const router = renderAt('/ui/chat', [
-      { path: '/ui/chat', element: <UiShell><div>内容</div></UiShell> },
-      { path: '/ui/profile', element: <UiShell><div>资料页</div></UiShell> },
+    const router = renderAt('/app/chat', [
+      { path: '/app/chat', element: <UiShell><div>内容</div></UiShell> },
+      { path: '/app/profile', element: <UiShell><div>资料页</div></UiShell> },
     ])
     fireEvent.click(screen.getByRole('button', { name: '个人资料' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: '个人资料' }))
     await waitFor(() => expect(screen.getByText('资料页')).toBeTruthy())
-    expect(router.state.location.pathname).toBe('/ui/profile')
+    expect(router.state.location.pathname).toBe('/app/profile')
     fireEvent.click(screen.getByRole('button', { name: '个人资料' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: '退出登录' }))
     expect(await screen.findByRole('alertdialog')).toBeTruthy()
@@ -196,17 +195,5 @@ describe('UiShell', () => {
     fireEvent.click(screen.getByRole('button', { name: '退出登录' }))
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1))
     vi.unstubAllGlobals()
-  })
-})
-
-describe('UiNotCoveredPage', () => {
-  it('把 /ui/xxx 映射回 /app/xxx', async () => {
-    const router = renderAt('/ui/files', [
-      { path: '/ui/files', element: <UiNotCoveredPage path="files" /> },
-      { path: '/app/files', element: <div>旧版文件页</div> },
-    ])
-    fireEvent.click(screen.getByRole('button', { name: '去旧版界面看这一页' }))
-    await waitFor(() => expect(screen.getByText('旧版文件页')).toBeTruthy())
-    expect(router.state.location.pathname).toBe('/app/files')
   })
 })

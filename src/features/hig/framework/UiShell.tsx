@@ -1,21 +1,20 @@
-import { LogOut, MessageCircle, Settings, Sparkles, User, Users, type LucideIcon } from 'lucide-react'
+import { Bot, Folder, LayoutGrid, LogOut, MessageCircle, Settings, Sparkles, User, Users, Video, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import ProtectedRoute from '@/features/auth/components/ProtectedRoute'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { useProfileStore } from '@/features/profile/store/profileStore'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useRouter, usePathname } from '@/lib/navigation'
-import { ROUTES } from '@/lib/routes'
 import { useShellFold } from '@/components/shell/useShellFold'
 import { Alert, Button, IconButton, LiquidGlass, Menu, TabBar, Text, iconProps } from '../design'
 import { UserAvatar } from './UserAvatar'
 import { UI_ROUTES } from './routes'
 import { useUiBootstrap } from './useUiBootstrap'
 
-/** 预览版壳自己的几句文案：正式的 i18n 词表里没有对应 key，先在这里就地双语。 */
+/** 壳自己的几句文案：正式的 i18n 词表里没有对应 key，先在这里就地双语。 */
 const UI_TEXT = {
-  'zh-CN': { navLabel: '主导航', backToClassic: '回到旧版界面', loading: '正在连接…' },
-  'en-US': { navLabel: 'Main navigation', backToClassic: 'Back to the classic UI', loading: 'Connecting…' },
+  'zh-CN': { navLabel: '主导航', loading: '正在连接…' },
+  'en-US': { navLabel: 'Main navigation', loading: 'Connecting…' },
 } as const
 
 function useUiText() {
@@ -23,12 +22,22 @@ function useUiText() {
   return UI_TEXT[locale] ?? UI_TEXT['zh-CN']
 }
 
-const NAV_ITEMS: readonly { key: string; to: string; icon: LucideIcon; labelKey: 'shell.nav.chat' | 'shell.nav.contacts' | 'shell.nav.ai' | 'shell.nav.settings' }[] = [
+type NavLabelKey = 'shell.nav.chat' | 'shell.nav.contacts' | 'shell.nav.ai' | 'shell.nav.settings' | 'shell.nav.files' | 'shell.nav.meeting' | 'shell.nav.bots' | 'shell.nav.miniapps'
+
+/** 导航轨上的全部入口（桌面 / 平板）。手机标签栏放不下这么多，见 PHONE_TABS。 */
+const NAV_ITEMS: readonly { key: string; to: string; icon: LucideIcon; labelKey: NavLabelKey }[] = [
   { key: 'chat', to: UI_ROUTES.chat, icon: MessageCircle, labelKey: 'shell.nav.chat' },
   { key: 'contacts', to: UI_ROUTES.contacts, icon: Users, labelKey: 'shell.nav.contacts' },
   { key: 'ai', to: UI_ROUTES.ai, icon: Sparkles, labelKey: 'shell.nav.ai' },
+  { key: 'files', to: UI_ROUTES.files, icon: Folder, labelKey: 'shell.nav.files' },
+  { key: 'meeting', to: UI_ROUTES.meeting, icon: Video, labelKey: 'shell.nav.meeting' },
+  { key: 'bots', to: UI_ROUTES.bots, icon: Bot, labelKey: 'shell.nav.bots' },
+  { key: 'miniapps', to: UI_ROUTES.miniapps, icon: LayoutGrid, labelKey: 'shell.nav.miniapps' },
   { key: 'settings', to: UI_ROUTES.settings, icon: Settings, labelKey: 'shell.nav.settings' },
 ]
+
+/** 手机标签栏只放这四个（HIG：标签栏最多五个，多了改为「更多」）。 */
+const PHONE_TABS: ReadonlySet<string> = new Set(['chat', 'contacts', 'ai', 'settings'])
 
 export interface UiBootFallbackProps {
   /** 画不画左侧列表栏的骨架。按页面的真实结构给，不随断点变（窄屏由 CSS 藏起来）。 */
@@ -53,7 +62,7 @@ export interface UiBootFallbackProps {
   conversationType?: 'friend' | 'group'
 }
 
-const RAIL_SLOTS = ['chat', 'contacts', 'ai', 'settings'] as const
+const RAIL_SLOTS = ['chat', 'contacts', 'ai', 'files', 'meeting', 'bots', 'miniapps', 'settings'] as const
 const LIST_ROWS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const
 const BUBBLES = [
   { side: 'other', wide: true },
@@ -242,7 +251,7 @@ function ShellFrame({ list, children }: { list?: ReactNode; children: ReactNode 
   const pathname = usePathname()
   const router = useRouter()
   const fold = useShellFold()
-  // /ui/chat/f-xxx 也算选中「消息」：按前缀匹配，但 /ui 本身不算。
+  // /app/chat/f-xxx 也算选中「消息」：按前缀匹配，但 /app 本身不算。
   const activeKey = NAV_ITEMS.find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))?.key ?? 'chat'
 
   if (fold === 'phone') {
@@ -252,7 +261,7 @@ function ShellFrame({ list, children }: { list?: ReactNode; children: ReactNode 
           {children}
         </main>
         <TabBar
-          tabs={NAV_ITEMS.map((item) => ({ value: item.key, label: t(item.labelKey), icon: item.icon }))}
+          tabs={NAV_ITEMS.filter((item) => PHONE_TABS.has(item.key)).map((item) => ({ value: item.key, label: t(item.labelKey), icon: item.icon }))}
           value={activeKey}
           onChange={(key) => {
             const item = NAV_ITEMS.find((candidate) => candidate.key === key)
@@ -301,7 +310,6 @@ function ShellFrame({ list, children }: { list?: ReactNode; children: ReactNode 
 
 function UserMenu() {
   const { t } = useI18n()
-  const text = useUiText()
   const router = useRouter()
   const user = useAuthStore((s) => s.user)
   const profile = useProfileStore((s) => s.profile)
@@ -316,12 +324,10 @@ function UserMenu() {
         align="start"
         items={[
           { id: 'profile', label: t('shell.nav.profile'), icon: <User {...iconProps(17)} /> },
-          { id: 'classic', label: text.backToClassic },
           { id: 'logout', label: t('shell.logoutConfirm.confirm'), icon: <LogOut {...iconProps(17)} />, destructive: true, separatorBefore: true },
         ]}
         onSelect={(id) => {
           if (id === 'profile') router.push(UI_ROUTES.profile)
-          if (id === 'classic') router.push(ROUTES.app.chat)
           if (id === 'logout') setConfirmOpen(true)
         }}
       >

@@ -1,5 +1,5 @@
 /**
- * 个人资料页（HIG / 系统设置风格，/ui/profile）。
+ * 个人资料页（HIG / 系统设置风格，/app/profile）。
  * 逻辑对齐 Fluent 版与 `ProfileModal.tsx`：草稿从 `profile` 派生（`draftFromProfile`），只提交有变化的字段（`pickEdits`），
  * 校验与 `profileApi.updateProfile` 的 `assertValidUpdate` 同口径（`validateDraft`）；头像走 `profileApi.uploadAvatar`。
  * 与 Fluent 版的差异：编辑改为分组卡片内行内编辑（保存按钮在有改动时才可用），头像点击弹上传面板，修改密码是 Sheet。
@@ -171,7 +171,7 @@ export default function ProfilePage() {
   const edits = useMemo(() => pickEdits(profile, draft), [profile, draft])
   const dirty = Object.keys(edits).length > 0
 
-  // UiShell 的 bootstrap 已经拉过资料；直接打开 /ui/profile 时兜底再拉一次
+  // UiShell 的 bootstrap 已经拉过资料；直接打开 /app/profile 时兜底再拉一次
   useEffect(() => {
     if (!profile && !isLoading) void loadProfile()
   }, [profile, isLoading, loadProfile])

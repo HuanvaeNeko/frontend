@@ -17,7 +17,7 @@ function useMediaQuery(query: string): boolean {
 }
 
 /**
- * `/ui/*` 的根：设计令牌（.hig + data-theme）、壁纸、LazyMotion、通知、音效、弹层挂载点。
+ * `/app/*` 的根：设计令牌（.hig + data-theme）、壁纸、LazyMotion、通知、音效、弹层挂载点。
  *
  * 整棵树参与服务端渲染：`/ui` 的样式全是静态 class，没有需要客户端才算得出来的类名，
  * 所以首帧（FCP）画出来的就已经是界面本身——登录页是表单，受保护页是外壳骨架——

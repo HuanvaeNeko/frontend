@@ -8,7 +8,7 @@ import { useProfileStore } from '@/features/profile/store/profileStore'
 import ProfilePage, { draftFromProfile, pickEdits, validateDraft } from '../ProfilePage'
 
 /**
- * /ui/profile（HIG 版）：资料卡（大头像 / 昵称 / 签名 / 管理员徽章）+ 分组卡片内行内编辑（只提交有变化的字段）
+ * /app/profile（HIG 版）：资料卡（大头像 / 昵称 / 签名 / 管理员徽章）+ 分组卡片内行内编辑（只提交有变化的字段）
  * + 修改密码 Sheet。头像走 profileApi.uploadAvatar。
  */
 
@@ -41,7 +41,7 @@ const renderProfile = () => {
   const router = createMemoryRouter(
     [
       {
-        path: '/ui/profile',
+        path: '/app/profile',
         element: (
           <>
             <PathProbe />
@@ -49,9 +49,9 @@ const renderProfile = () => {
           </>
         ),
       },
-      { path: '/ui/login', element: <PathProbe /> },
+      { path: '/app/login', element: <PathProbe /> },
     ],
-    { initialEntries: ['/ui/profile'] },
+    { initialEntries: ['/app/profile'] },
   )
   render(<RouterProvider router={router} />)
   return router

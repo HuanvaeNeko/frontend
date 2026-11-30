@@ -8,7 +8,7 @@ import AiChatPage from '../AiChatPage'
 import { AI_SESSIONS_STORAGE_KEY, useAiSessionsStore } from '../sessions'
 
 /**
- * /ui/ai：本地会话列表 + 发送/读取。后端 API 被 mock（`aiChatApi.send`），不流式。
+ * /app/ai：本地会话列表 + 发送/读取。后端 API 被 mock（`aiChatApi.send`），不流式。
  */
 
 vi.mock('@/features/ai/api/aiChat', () => ({
@@ -23,7 +23,7 @@ const renderAi = () => {
   const router = createMemoryRouter(
     [
       {
-        path: '/ui/ai',
+        path: '/app/ai-chat',
         element: (
           <>
             <PathProbe />
@@ -32,7 +32,7 @@ const renderAi = () => {
         ),
       },
     ],
-    { initialEntries: ['/ui/ai'] },
+    { initialEntries: ['/app/ai-chat'] },
   )
   render(<RouterProvider router={router} />)
   return router
