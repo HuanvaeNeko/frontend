@@ -73,7 +73,8 @@ test.describe('Chat Functionality', () => {
     await friendsPromise
     await expect(page).toHaveURL(/\/app\/chat$/)
 
-    const list = page.getByTestId('ui-list-column')
+    // HIG 版手机布局没有独立的列表栏，会话列表就在内容栏里
+    const list = page.getByTestId(testInfo.project.name === 'mobile' ? 'ui-content-column' : 'ui-list-column')
     await expect(list.getByText('Alice')).toBeVisible()
     await expect(list.getByText('Bob')).toBeVisible()
 
@@ -141,10 +142,12 @@ test.describe('Chat Functionality', () => {
     const isMobile = testInfo.project.name === 'mobile'
     // 桌面是左侧玻璃导航轨（真链接），手机是底部标签栏
     const nav = page.getByTestId(isMobile ? 'ui-tabbar' : 'ui-rail')
-    await nav.getByRole('link', { name: /联系人|Contacts/ }).click()
+    // 标签栏的项是 tab（button），导航轨的项是真链接
+    await (isMobile ? nav.getByRole('tab', { name: /联系人|Contacts/ }) : nav.getByRole('link', { name: /联系人|Contacts/ })).click()
     await expect(page).toHaveURL(/\/app\/contacts$/)
     // 分段控件的角色是 radio（旧界面是 button）
     await page.getByRole('radio', { name: /^群$|^Groups$/ }).click()
+    // 联系人整页就是内容栏（好友 / 群 / 申请都在里面），桌面也没有左侧列表栏
     await expect(page.getByTestId('ui-content-column').getByText('Test Group').first()).toBeVisible()
 
     // 文件是整页：桌面从导航轨进，手机在标签栏右端的「更多」里

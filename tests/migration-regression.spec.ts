@@ -21,7 +21,7 @@ const PUBLIC_ROUTES = [ROUTES.root, ROUTES.downloads, OFFLINE_ROUTE, ROUTES.webA
 const AUTH_ROUTES = [ROUTES.auth.login, ROUTES.auth.register]
 
 const PROTECTED_ROUTES = [
-  ROUTES.app.chat, ROUTES.app.contacts, ROUTES.app.settings, ROUTES.app.profile, ROUTES.app.files,
+  ROUTES.app.chat, ROUTES.app.contacts, ROUTES.app.profile, ROUTES.app.files,
   ROUTES.app.meeting, ROUTES.app.bots, ROUTES.app.miniapps, ROUTES.app.aiChat, ROUTES.app.videoMeeting,
 ]
 
@@ -41,6 +41,9 @@ test.describe('旧 URL 重定向（spec §3）', () => {
     ['/app/webrtc', '/app/meeting'],
     ['/app/devices', '/app/settings/account'],
     ['/app/group-chat', '/app/chat'],
+    // 没带分区名、或分区名不认识：服务端直接跳到默认分区
+    ['/app/settings', '/app/settings/appearance'],
+    ['/app/settings/ai', '/app/settings/appearance'],
   ] as const) {
     test(`${from} → 302 ${to}`, async ({ request }) => {
       const res = await request.get(from, { maxRedirects: 0 })
