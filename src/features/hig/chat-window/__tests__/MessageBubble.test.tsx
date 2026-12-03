@@ -126,9 +126,10 @@ describe('MessageBubble 上下文菜单', () => {
 })
 
 describe('MessageBubble 内容', () => {
-  it('文本按 Markdown 渲染：链接新窗口打开、行内代码和代码块都有对应元素', () => {
+  it('文本按 Markdown 渲染：链接新窗口打开、行内代码和代码块都有对应元素', async () => {
     const { bubble } = renderBubble({ message_content: '看 [官网](https://example.com)，用 `npm i`，然后\n\n```js\nconst a = 1\n```' })
-    const link = within(bubble).getByRole('link', { name: '官网' })
+    // 渲染器按需加载：水合后才开始 import，富文本要等一下才替换掉纯文本形态
+    const link = await within(bubble).findByRole('link', { name: '官网' })
     expect(link).toHaveAttribute('href', 'https://example.com')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
@@ -138,7 +139,7 @@ describe('MessageBubble 内容', () => {
     expect(block).toHaveClass('language-js')
   })
 
-  it('卡片消息：标题是 h3，markdown 节点渲染成富文本', () => {
+  it('卡片消息：标题是 h3，markdown 节点渲染成富文本', async () => {
     const card = JSON.stringify({
       nodes: [
         { type: 'heading', text: '本周周报' },
@@ -149,7 +150,7 @@ describe('MessageBubble 内容', () => {
     const { bubble } = renderBubble({ message_type: 'card' as never, message_content: card })
     const title = within(bubble).getByRole('heading', { level: 3 })
     expect(title).toHaveTextContent('本周周报')
-    expect(within(bubble).getByRole('link', { name: '文档' })).toHaveAttribute('href', 'https://doc.example')
+    expect(await within(bubble).findByRole('link', { name: '文档' })).toHaveAttribute('href', 'https://doc.example')
     expect(within(bubble).getByText('重点').tagName).toBe('STRONG')
   })
 })
