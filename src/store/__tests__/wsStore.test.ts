@@ -158,3 +158,138 @@ it('正对照：字段平铺的帧（presence_update，backend-docs friends/好�
   expect(handler).toHaveBeenCalledWith({ user_id: 'bob', online: false, last_seen_at: '2026-07-08T09:30:00Z' })
   unsubscribe()
 })
+
+/**
+ * 发送路径。首屏直接落在会话页时，ChatWindow 的 effect（setActiveChat → markConversationRead →
+ * sendMarkRead）跑在 WS 握手完成之前；原来 send() 一律 console.error，于是每次打开会话控制台
+ * 都红一条（dev 下 StrictMode 双跑 effect 是两条）。现在按帧的性质分流：纯通知丢弃不出声，
+ * 已读回执排队等 onopen 补发；真正的异常（中间态、send 抛错）仍然打出来。
+ */
+type SocketStub = { onopen?: () => void; onclose?: (event: { code: number; reason: string }) => void; send: ReturnType<typeof vi.fn> }
+
+/** 走一遍 connect()，把 socket 桩的 send 换成 spy（vi.fn() 构造出来的实例上没有 send） */
+function connectStub(): SocketStub {
+  useWSStore.getState().connect()
+  const ws = useWSStore.getState().ws as unknown as SocketStub
+  ws.send = vi.fn()
+  return ws
+}
+
+const sentFrames = (ws: SocketStub) => ws.send.mock.calls.map((call) => JSON.parse(call[0] as string))
+
+it('send：还没连过（ws 为 null）不打 error，也不抛', () => {
+  useWSStore.getState().send({ type: 'typing', target_id: 'bob' })
+  expect(console.error).not.toHaveBeenCalled()
+})
+
+it('send：握手中（socket 对象在、还没 onopen）不打 error', () => {
+  const ws = connectStub()
+  useWSStore.getState().send({ type: 'typing', target_id: 'bob' })
+  expect(console.error).not.toHaveBeenCalled()
+  expect(ws.send).not.toHaveBeenCalled()
+})
+
+it('send：socket 对象在、却既没连上也不在握手（中间态）仍然 console.error', () => {
+  connectStub()
+  // onerror 之后、onclose 之前：connected / connecting 都已置回 false，ws 还没清
+  useWSStore.setState({ connected: false, connecting: false })
+  useWSStore.getState().send({ type: 'typing', target_id: 'bob' })
+  expect(console.error).toHaveBeenCalledWith('WebSocket 未连接，无法发送消息', 'typing')
+})
+
+it('send：connected 标记还在但 socket 已 CLOSING → 不下发，打 error', () => {
+  const ws = connectStub()
+  ws.onopen?.()
+  Object.assign(ws, { readyState: 2 /* CLOSING */ })
+  useWSStore.getState().send({ type: 'typing', target_id: 'bob' })
+  expect(ws.send).not.toHaveBeenCalled()
+  expect(console.error).toHaveBeenCalledWith('WebSocket 未连接，无法发送消息', 'typing')
+})
+
+it('send：send 抛异常 → console.error', () => {
+  const ws = connectStub()
+  ws.onopen?.()
+  ws.send.mockImplementation(() => {
+    throw new Error('InvalidStateError')
+  })
+  useWSStore.getState().send({ type: 'typing', target_id: 'bob' })
+  expect(console.error).toHaveBeenCalledWith('WebSocket 发送失败:', 'typing', expect.any(Error))
+})
+
+it('sendReliable：没连上时排队，onopen 后按序补发', () => {
+  useWSStore.getState().sendReliable({ type: 'mark_read', target_id: 'a' })
+  useWSStore.getState().sendReliable({ type: 'mark_read', target_id: 'b' })
+  const ws = connectStub()
+  expect(ws.send).not.toHaveBeenCalled()
+  ws.onopen?.()
+  expect(sentFrames(ws)).toEqual([
+    { type: 'mark_read', target_id: 'a' },
+    { type: 'mark_read', target_id: 'b' },
+  ])
+})
+
+it('sendReliable：同一 dedupeKey 只留最新一条', () => {
+  const ws = connectStub()
+  useWSStore.getState().sendReliable({ type: 'mark_read', target_id: 'a', n: 1 }, 'k')
+  useWSStore.getState().sendReliable({ type: 'mark_read', target_id: 'b' }, 'other')
+  useWSStore.getState().sendReliable({ type: 'mark_read', target_id: 'a', n: 2 }, 'k')
+  ws.onopen?.()
+  expect(sentFrames(ws)).toEqual([
+    { type: 'mark_read', target_id: 'a', n: 2 },
+    { type: 'mark_read', target_id: 'b' },
+  ])
+})
+
+it('sendReliable：socket 已 CLOSING（connected 还没来得及清）→ 排队不出声，重连后补发', () => {
+  const ws = connectStub()
+  ws.onopen?.()
+  Object.assign(ws, { readyState: 2 /* CLOSING */ })
+  useWSStore.getState().sendReliable({ type: 'mark_read', target_id: 'a' })
+  expect(ws.send).not.toHaveBeenCalled()
+  expect(console.error).not.toHaveBeenCalled()
+
+  // 断线重连：onclose 排了一次退避重连（afterEach 的 disconnect 会清掉那个定时器），这里直接再 connect()
+  ws.onclose?.({ code: 1006, reason: 'abnormal' })
+  const ws2 = connectStub()
+  ws2.onopen?.()
+  expect(sentFrames(ws2)).toEqual([{ type: 'mark_read', target_id: 'a' }])
+})
+
+it('sendReliable：补发时 send 抛异常 → console.error，那条帧留在队首等下一次连上', () => {
+  const ws = connectStub()
+  useWSStore.getState().sendReliable({ type: 'mark_read', target_id: 'a' })
+  useWSStore.getState().sendReliable({ type: 'mark_read', target_id: 'b' })
+  ws.send.mockImplementationOnce(() => {
+    throw new Error('boom')
+  })
+  ws.onopen?.()
+  expect(console.error).toHaveBeenCalledWith('WebSocket 补发排队消息失败:', 'mark_read', expect.any(Error))
+
+  ws.onclose?.({ code: 1006, reason: 'abnormal' })
+  const ws2 = connectStub()
+  ws2.onopen?.()
+  expect(sentFrames(ws2)).toEqual([
+    { type: 'mark_read', target_id: 'a' },
+    { type: 'mark_read', target_id: 'b' },
+  ])
+})
+
+it('sendMarkRead：未连接时不出声，连上后补发；已连接时立即发出', () => {
+  useWSStore.getState().sendMarkRead('group', 'g1')
+  expect(console.error).not.toHaveBeenCalled()
+  const ws = connectStub()
+  ws.onopen?.()
+  expect(sentFrames(ws)).toEqual([{ type: 'mark_read', target_type: 'group', target_id: 'g1' }])
+
+  ws.send.mockClear()
+  useWSStore.getState().sendMarkRead('friend', 'bob')
+  expect(sentFrames(ws)).toEqual([{ type: 'mark_read', target_type: 'friend', target_id: 'bob' }])
+})
+
+it('disconnect 清空排队帧：退出登录后不把上一个账号的回执带过去', () => {
+  useWSStore.getState().sendReliable({ type: 'mark_read', target_id: 'a' })
+  useWSStore.getState().disconnect()
+  const ws = connectStub()
+  ws.onopen?.()
+  expect(ws.send).not.toHaveBeenCalled()
+})

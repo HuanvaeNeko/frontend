@@ -39,11 +39,6 @@ export const devices = defineMessages(
       hoursAgo: '{n} 小时前',
       daysAgo: '{n} 天前',
     },
-    errors: {
-      /** 某条设备记录漏了 is_current：整页判失败，绝不把它当成「不是当前设备」 */
-      missingIsCurrent: '设备 {id} 缺少 is_current 字段，响应形状不符合预期',
-      noId: '(无 ID)',
-    },
     securityTitle: '安全提示',
     securityDesc: '定期检查设备并移除异常登录',
     securityBody: '建议在公共设备使用后及时退出，发现陌生设备请立即移除并修改密码。',
@@ -83,10 +78,6 @@ export const devices = defineMessages(
       minutesAgo: '{n}m ago',
       hoursAgo: '{n}h ago',
       daysAgo: '{n}d ago',
-    },
-    errors: {
-      missingIsCurrent: 'Device {id} is missing the is_current field; unexpected response shape',
-      noId: '(no ID)',
     },
     securityTitle: 'Security tips',
     securityDesc: 'Review your devices regularly and remove unfamiliar sign-ins',

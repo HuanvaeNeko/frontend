@@ -10,7 +10,7 @@
 | 首帧就要在位 | CSS keyframes / transition | hero 标题、描述、按钮入场 | `src/styles/globals.css`（`@keyframes hero-rise` 等） |
 | React 组件层的过渡与手势 | Motion（`motion/react`） | 主题按钮高亮块 spring 平移、CTA 磁吸与按压回弹、画布淡入 | `src/features/landing/components/{LandingControls,HeroActions,MotionAppLink,DownloadCenter}.tsx` |
 | 滚动编排 | GSAP + ScrollTrigger | 区块滚入显现、下载面板的滚动进度（`scrub`） | `LandingGsapOrchestrator.tsx`、`useScrollDrive.ts` |
-| SVG 线稿 | anime.js | 功能卡图标描边画出、受限设备上的星座静帧 | `draw/useDrawOnReveal.ts`、`constellation/ConstellationFallback.tsx` |
+| SVG 线稿 | anime.js | 功能卡图标描边画出 | `draw/useDrawOnReveal.ts` |
 | 生成式画布 | p5.js | 下载面板的「对话星座」 | `constellation/{constellation,constellationSketch,ConstellationCanvas}.tsx` |
 | 全站三维背景 | three.js | 落地页和应用内的信号场 | `src/components/three/GlobalThreeBackdrop.tsx` |
 

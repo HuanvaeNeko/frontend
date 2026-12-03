@@ -431,7 +431,8 @@ describe('ChatWindowPane', () => {
       selectConversation(bob)
       renderHig(<ChatWindowPane />)
       const bubble = await openMenuOn('md-1')
-      const link = within(bubble).getByRole('link', { name: '官网' })
+      // 渲染器按需加载：水合后才开始 import，富文本要等一下才替换掉纯文本形态
+      const link = await within(bubble).findByRole('link', { name: '官网' })
       expect(link).toHaveAttribute('href', 'https://example.com')
       expect(link).toHaveAttribute('target', '_blank')
       // highlight.js 会把代码拆成多个 span，按 <code class="language-js"> 整块断言

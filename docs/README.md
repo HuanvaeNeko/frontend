@@ -54,7 +54,7 @@ docs/
 - [Turbopack 文档](https://turbo.build/pack)
 - [React 19 文档](https://react.dev/)
 - [TypeScript 文档](https://www.typescriptlang.org/docs/)
-- [shadcn/ui 文档](https://ui.shadcn.com/)
+- [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines)（`/app/*` 的界面依据，见 [HIG_UI.md](./HIG_UI.md)）
 - [Tailwind CSS 文档](https://tailwindcss.com/docs)
 - [Motion 文档](https://motion.dev/)
 - [Zustand 文档](https://docs.pmnd.rs/zustand)
