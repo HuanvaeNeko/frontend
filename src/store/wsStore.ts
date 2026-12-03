@@ -249,6 +249,12 @@ export type WSMessage =
 
 type MessageHandler<T = unknown> = (data: T) => void
 
+/** 客户端发往后端的帧 */
+interface WSOutgoingMessage {
+  type: string
+  [key: string]: unknown
+}
+
 interface WSState {
   ws: WebSocket | null
   connected: boolean
@@ -264,7 +270,10 @@ interface WSState {
   // Actions
   connect: () => void
   disconnect: () => void
-  send: (message: { type: string; [key: string]: unknown }) => void
+  /** 即发即弃：连接没就绪就丢弃，不报错（纯通知类帧用它——晚到的通知比没有更糟） */
+  send: (message: WSOutgoingMessage) => void
+  /** 必须送达的帧（已读回执）：连接没就绪就排队，连上后按序补发。同一 `dedupeKey` 只留最新一条 */
+  sendReliable: (message: WSOutgoingMessage, dedupeKey?: string) => void
   sendMarkRead: (targetType: 'friend' | 'group', targetId: string) => void
   registerHandler: <T>(type: string, handler: MessageHandler<T>) => () => void
   unregisterHandler: (type: string, handler: MessageHandler) => void
@@ -273,6 +282,9 @@ interface WSState {
 const MAX_RECONNECT_ATTEMPTS = 10
 const RECONNECT_BASE_DELAY = 1000 // 1 秒
 const PING_INTERVAL = 30000 // 30 秒
+// 排队待补发的帧的上限：正常使用攒不到这么多，能攒到说明连接一直没恢复，再攒下去只是在
+// 下一次连上时补一大串过期回执。超出的从最旧的丢。
+const MAX_PENDING_RELIABLE = 100
 
 export const useWSStore = create<WSState>((set, get) => {
   let pingInterval: ReturnType<typeof setInterval> | null = null
@@ -289,6 +301,33 @@ export const useWSStore = create<WSState>((set, get) => {
   // 真正的引用稳定性修在 authStore.restoreSession 那一侧（AP(b)）——两处一起
   // 才彻底断环，这里是外层兜底，不依赖对方也成立。
   let hasAskedSessionSinceGiveUp = false
+  // 连接就绪前攒下的「必须送达」帧（见 `sendReliable`）。放模块闭包而不是 store 字段：
+  // 它不是任何组件要订阅的状态，放进 store 只会让每次入队 / 出队都多一轮订阅比较。
+  const pendingReliable: { message: WSOutgoingMessage; key?: string }[] = []
+
+  /** socket 此刻真能写。浏览器里 CONNECTING 态调 send() 会抛 InvalidStateError，CLOSING / CLOSED 态
+   *  则静默丢弃——两种都算「没发出去」，所以不能只看 `connected` 标记，还要看 readyState。
+   *  两者都要满足：readyState 已 OPEN 而 `connected` 还是 false（或反过来）说明 store 和 socket 脱节了，
+   *  这种帧宁可不下发，让下面的分支把它打出来。测试桩上没有 readyState（undefined），退回只看标记。 */
+  const isWritable = (ws: WebSocket | null, connected: boolean): ws is WebSocket => {
+    if (!ws || !connected) return false
+    const readyState = (ws as { readyState?: number }).readyState
+    return readyState === undefined || readyState === 1 /* WebSocket.OPEN */
+  }
+
+  /** 把排队的帧按序发出。只在 socket 可写时调用；哪一条发不出去就停在那儿，剩下的等下一次 onopen。 */
+  const flushReliable = (ws: WebSocket) => {
+    while (pendingReliable.length > 0) {
+      const next = pendingReliable[0]
+      try {
+        ws.send(JSON.stringify(next.message))
+      } catch (error) {
+        console.error('WebSocket 补发排队消息失败:', next.message.type, error)
+        return
+      }
+      pendingReliable.shift()
+    }
+  }
 
   const clearTimers = () => {
     if (pingInterval) {
@@ -422,6 +461,8 @@ export const useWSStore = create<WSState>((set, get) => {
             reconnectAttempts: 0,
             error: null
           })
+          // 连上之前攒下的已读回执等在这里补发。要在 set 之后：sendReliable 的即时分支读的是 connected 标记。
+          flushReliable(ws)
 
           // 启动心跳
           pingInterval = setInterval(() => {
@@ -534,6 +575,8 @@ export const useWSStore = create<WSState>((set, get) => {
       clearTimers()
       // 递增 wsId 使旧回调全部失效
       activeWsId++
+      // 退出登录：攒下的回执是上一个账号的，不能带到下一次登录后补发
+      pendingReliable.length = 0
 
       if (state.ws) {
         try {
@@ -556,20 +599,55 @@ export const useWSStore = create<WSState>((set, get) => {
     },
 
     send: (message) => {
-      const state = get()
-      if (state.ws && state.connected) {
-        state.ws.send(JSON.stringify(message))
-      } else {
-        console.error('WebSocket 未连接，无法发送消息')
+      const { ws, connected, connecting } = get()
+      if (isWritable(ws, connected)) {
+        try {
+          ws.send(JSON.stringify(message))
+        } catch (error) {
+          // 可写却抛了：才是真正的发送异常，要能看见
+          console.error('WebSocket 发送失败:', message.type, error)
+        }
+        return
       }
+      // 没发出去的分三类：
+      // - `ws` 为 null：还没连过、已退出登录、重连退避中——预期中的未连接，纯通知类直接丢弃，不打 error。
+      // - 握手中（ws 对象在、connecting 为 true）：首屏打开会话时 mark_read 就落在这一窗口，同样是预期。
+      // - socket 对象在、却既没连上也不在握手（onerror 之后 onclose 之前，或 store 与 socket 脱节）：中间态，
+      //   这条帧被丢掉了，要能在控制台看见。
+      if (!ws || connecting) return
+      console.error('WebSocket 未连接，无法发送消息', message.type)
+    },
+
+    sendReliable: (message, dedupeKey) => {
+      if (dedupeKey) {
+        // 同一 key 只留最新一条（已读回执对同一会话发两次和发一次没区别），原位替换保序
+        const existing = pendingReliable.findIndex((item) => item.key === dedupeKey)
+        if (existing >= 0) {
+          pendingReliable[existing] = { message, key: dedupeKey }
+        } else {
+          pendingReliable.push({ message, key: dedupeKey })
+        }
+      } else {
+        pendingReliable.push({ message })
+      }
+      while (pendingReliable.length > MAX_PENDING_RELIABLE) {
+        const dropped = pendingReliable.shift()
+        console.warn(`WebSocket 待补发消息超过 ${MAX_PENDING_RELIABLE} 条，丢弃最旧的: ${dropped?.message.type}`)
+      }
+      const { ws, connected } = get()
+      if (isWritable(ws, connected)) flushReliable(ws)
     },
 
     sendMarkRead: (targetType, targetId) => {
-      get().send({
-        type: 'mark_read',
-        target_type: targetType,
-        target_id: targetId,
-      })
+      // 已读回执必须送达：只清本地未读的话，下一次 unread_summary 推送会把角标打回来。
+      get().sendReliable(
+        {
+          type: 'mark_read',
+          target_type: targetType,
+          target_id: targetId,
+        },
+        `mark_read:${targetType}:${targetId}`,
+      )
     },
 
     registerHandler: <T>(type: string, handler: MessageHandler<T>) => {

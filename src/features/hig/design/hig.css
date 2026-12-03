@@ -1129,12 +1129,25 @@ a.hig-row:hover {
   color: var(--glass-label);
   /* 弹层挂在 .hig 根下、与 .hig-window（z-index 1）同级，必须显式压过它；这里要高于遮罩(60)，低于 toasts(80) */
   z-index: 70;
+  /* 展开动画从触发器那一侧浮出：向下展开（默认）从上沿，向上展开（data-side="top"，
+     下方放不下时 Menu.tsx 翻上去的）从下沿、位移反向 */
+  transform-origin: 50% 0;
   animation: hig-menu-in var(--dur-normal) var(--ease-sheet);
 }
 @keyframes hig-menu-in {
   from {
     opacity: 0;
     transform: scale(0.92) translateY(-4px);
+  }
+}
+.hig-menu[data-side='top'] {
+  transform-origin: 50% 100%;
+  animation-name: hig-menu-in-up;
+}
+@keyframes hig-menu-in-up {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(4px);
   }
 }
 .hig-menu-item {
@@ -1637,18 +1650,6 @@ a.hig-row:hover {
   .hig-boot[data-boot-mode='conversation'] {
     --hig-tabbar-inset: 0px;
   }
-}
-/* 设计系统的 Menu 只会向下开（钉在锚点下沿）。两个贴着窗口底边的菜单——导航轨底部的头像菜单、
-   手机标签栏右端的「更多」——按打开状态翻到上方：`!important` 压过组件写的内联 top */
-.hig:has(.hig-user-menu [aria-expanded='true']) .hig-menu {
-  top: auto !important;
-  /* 窗口内边距 8 + 导航轨下内边距 10 + 头像钮 42 + 间距 6 */
-  bottom: 66px;
-}
-.hig:has(.hig-tabbar-more [aria-expanded='true']) .hig-menu {
-  top: auto !important;
-  /* 标签栏离屏底 10 + 标签栏 62 + 间距 6 */
-  bottom: calc(78px + env(safe-area-inset-bottom));
 }
 /* 骨架标签栏的零件：四枚 tab（图标 + 文字两块）+ 分隔线 + 「更多」圆钮，尺寸同真标签栏 */
 .hig-boot-tab {

@@ -424,7 +424,6 @@ function UserMenu() {
     <>
       <Menu
         align="start"
-        className="hig-user-menu"
         items={[
           { id: 'profile', label: t('shell.nav.profile'), icon: <User {...iconProps(17)} /> },
           ...themeMenu.items.map((item, index) => ({ ...item, separatorBefore: index === 0 })),
@@ -471,7 +470,6 @@ function PhoneMoreMenu() {
     <>
       <Menu
         align="end"
-        className="hig-tabbar-more"
         items={[
           ...PHONE_MORE_TOOLS.map((item) => ({ id: item.key, label: t(item.labelKey), icon: <item.icon {...iconProps(17)} /> })),
           { id: 'profile', label: t('shell.nav.profile'), icon: <User {...iconProps(17)} /> },
