@@ -143,9 +143,6 @@ export const groupManage = defineMessages(
       invitedAt: '{status} · 邀请时间: {time}',
     },
     actionFailed: '操作失败',
-    list: {
-      emptyHint: '创建或加入一个群聊吧！',
-    },
     /** api/groups.ts、api/groupMessages.ts、store/groupStore.ts 在后端没给文案时的兜底 */
     errors: {
       loadMyGroups: '获取群聊列表失败',
@@ -318,9 +315,6 @@ export const groupManage = defineMessages(
       invitedAt: '{status} · Invited {time}',
     },
     actionFailed: 'Operation failed',
-    list: {
-      emptyHint: 'Create or join a group to get started!',
-    },
     errors: {
       loadMyGroups: 'Failed to load groups',
       loadGroupDetail: 'Failed to load group details',
