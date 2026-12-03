@@ -4,7 +4,7 @@
 
 - 入口：`/app/chat`（未登录会跳到 `/app/login`）
 - 覆盖：登录 / 注册、会话列表、联系人（好友 / 群 / 申请 / 好友详情 / 群管理）、聊天窗口、设置（外观 / 通知 / 账户 / 设备 / 应用 / 关于）、个人资料、AI 助手、文件、会议大厅、视频会议（含访客加入）、机器人、小程序与 OAuth 客户端、OAuth 授权页
-- 旧界面代码（`src/components/ui`、各 feature 下未被路由引用的旧组件）还在仓库里，等单独的清理 PR 删除；它们已经不在任何路由上
+- 旧界面代码已经删除（2026-12-04）：`src/components/ui` 下的 shadcn 风格基础组件、`src/components/shell`、各 feature 下未被路由引用的旧页面组件与旧路由模块，以及只被它们使用的 i18n 文案和依赖。`src/components` 现在只剩 HIG 仍在用的 `ui/markdown.tsx`、`ui/file-preview*.tsx`、`ui/button.tsx`、`shell/useShellFold.ts`，以及 `common/`、`providers/`、`three/`
 
 ## 液态玻璃放在哪
 
@@ -113,7 +113,7 @@ bun run start
 
 - 字体在非 Apple 平台上退到系统无衬线，字形与 SF 有差别
 - 位移透镜只有 Chromium 有，Firefox / Safari 只剩磨砂
-- 旧界面代码还在仓库里（见文首），主题编辑器没有移植
-- 启动 JS 体积是下一个瓶颈（见「加载」）；`globals.css` 整张表仍在首屏样式里，旧界面删掉后才能瘦身
+- 主题编辑器没有移植（旧界面的主题编辑器已随旧界面一起删除）
+- 启动 JS 体积是下一个瓶颈（见「加载」）；`globals.css` 整张表仍在首屏样式里，待拆分瘦身
 - 设计系统的 `Menu` 不会向上翻开，手机标签栏「更多」菜单的向上展开是用 CSS 写死的偏移
 - 导航轨「联系人」角标只数好友申请，不含群邀请

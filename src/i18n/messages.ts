@@ -4,11 +4,9 @@ import { privacy } from './modules/privacy'
 import { devices } from './modules/devices'
 import { aiChat } from './modules/aiChat'
 import { meeting } from './modules/meeting'
-import { editor } from './modules/editor'
 import { filePreview } from './modules/filePreview'
 import { notify } from './modules/notify'
 import { errors } from './modules/errors'
-import { system } from './modules/system'
 
 export type AppLocale = 'zh-CN' | 'en-US'
 export type LanguagePreference = AppLocale | 'auto'
@@ -17,19 +15,6 @@ export const SUPPORTED_LOCALES: AppLocale[] = ['zh-CN', 'en-US']
 export const DEFAULT_LOCALE: AppLocale = 'zh-CN'
 
 const zhCN = {
-  nav: {
-    home: '首页',
-    messages: '消息',
-    friends: '好友',
-    aiAssistant: 'AI 助手',
-    videoMeeting: '视频会议',
-    devices: '设备管理',
-    settings: '设置',
-    profile: '个人资料',
-    groups: '群聊',
-    files: '文件',
-    webrtc: '音视频',
-  },
   shell: {
     list: {
       searchPlaceholder: '搜索会话', add: '添加', createGroup: '创建群聊', addFriend: '添加好友', joinGroup: '加入群',
@@ -44,14 +29,6 @@ const zhCN = {
     contacts: { friends: '好友', groups: '群', requests: '申请', search: '搜索联系人', noFriends: '还没有好友', noGroups: '还没有加入任何群', noMatch: '没有匹配的联系人', closePanel: '收起', message: '发消息', removeFriend: '删除好友', confirmRemove: '确定删除这位好友？', removeFailed: '删除好友失败', notFriend: '不是你的好友', loadFailed: '资料加载失败', signature: '签名', region: '地区', memberSince: '成为好友', memberCount: '{n} 人', roleOwner: '群主', roleAdmin: '管理员', roleMember: '成员', incomingRequests: '收到的好友申请', sentRequests: '我发出的好友申请', block: '拉黑', unblock: '取消拉黑', confirmBlock: '拉黑后你们互相收不到对方的消息，好友关系保留。确定拉黑？', blockFailed: '操作失败', remark: '备注', setRemark: '设置备注', editRemark: '修改备注', remarkPlaceholder: '设置备注名（仅自己可见）', noRemark: '未设置', nickname: '昵称', save: '保存', cancel: '取消' },
     settings: {
       title: '设置', appearance: '外观', notifications: '通知与提醒', account: '账户与安全', apps: '授权与应用', about: '关于', theme: '主题', themeLight: '浅色', themeDark: '深色', themeAuto: '跟随系统', language: '语言', animations: '界面动画', particles: '粒子背景', notify: '桌面通知', sound: '提示音', volume: '音量', privacy: '隐私', devices: '登录设备', logout: '退出登录', version: '版本', downloads: '下载客户端', changePassword: '修改密码', changePasswordHint: '在资料对话框中修改', open: '前往',
-      themeEditor: {
-        presetTitle: '主题配色', presetDefault: '默认', presetDefaultDesc: '应用默认配色方案', presetCustom: '自定义', presetCustomDesc: '自定义您的专属配色',
-        colorsTitle: '自定义颜色', primary: '主色', accent: '强调色', done: '完成', hexInput: '十六进制颜色',
-        glassTitle: '毛玻璃效果', glassBase: '底色', blur: '模糊度', saturation: '饱和度', borderOpacity: '边框透明度',
-        advancedTitle: '高级透明度设置', advancedHint: '各 UI 层级的独立透明度（0–100）', expand: '展开', collapse: '收起',
-        groupDialog: '弹窗层', groupBackground: '主背景层', groupCard: '卡片层', groupPanel: '面板层', groupAuxiliary: '辅助层', groupOverlay: '遮罩层',
-        reset: '恢复默认主题',
-      },
       blacklist: { title: '黑名单', hint: '被拉黑的用户与你互相收不到对方发送的消息；好友关系仍保留。可随时取消拉黑。', empty: '没有拉黑任何人', remove: '取消拉黑', confirm: '确认', cancel: '取消', blockedAt: '拉黑于 {date}', removeFailed: '取消拉黑失败' },
       sounds: {
         title: '提示音', hint: '收到消息或通知时播放；选中即试听', water: '水滴（内置）', classic: '经典（合成音）', custom: '自定义',
@@ -137,26 +114,6 @@ const zhCN = {
       successPleaseLogin: '注册成功，请登录',
     },
   },
-  home: {
-    welcomeBack: '欢迎回来，{name}',
-    subtitle: '这是新的工作台布局。你可以在这里快速进入聊天、AI 助手、会议和设置，减少路径跳转。',
-    openChat: '进入聊天',
-    openAi: '打开 AI',
-    currentStatus: '当前状态',
-    accountAndDevice: '账户与设备',
-    commonActions: '常用管理操作',
-    more: '更多',
-    friendsManage: '好友管理',
-    online: '在线',
-    feature: {
-      chat: { title: '即时消息', desc: '好友与群组沟通', badge: '核心' },
-      ai: { title: 'AI 助手', desc: '多轮上下文问答', badge: '效率' },
-      video: { title: '视频会议', desc: '在线语音与视频沟通', badge: '协作' },
-      friends: { title: '好友管理', desc: '联系人与请求管理', badge: '关系' },
-      settings: { title: '系统设置', desc: '通知、主题与偏好', badge: '配置' },
-      open: '打开',
-    },
-  },
   landing: {
     nav: {
       features: '功能',
@@ -236,10 +193,6 @@ const zhCN = {
     },
   },
   downloads: {
-    meta: {
-      title: '下载 Huanvae Chat',
-      description: '下载 Windows、macOS、Linux 和 Android 客户端，或直接使用网页版。',
-    },
     backToHome: '返回首页',
     title: '下载 Huanvae Chat',
     subtitle: '当前版本 {version}，发布于 {date}。',
@@ -365,12 +318,6 @@ const zhCN = {
   },
   chat: {
     page: {
-      tabs: { friends: '好友', groups: '群聊', files: '文件', webrtc: '视频' },
-      subTabs: {
-        friends: { main: '好友', new: '新朋友', sent: '已发送' },
-        groups: { main: '我的群聊', invites: '群邀请' },
-        files: { main: '我的文件', upload: '上传文件' },
-      },
       avatarAlt: '头像',
       settings: '设置',
       logout: '退出',
@@ -717,27 +664,12 @@ const zhCN = {
   devices: devices.zh,
   aiChat: aiChat.zh,
   meeting: meeting.zh,
-  editor: editor.zh,
   filePreview: filePreview.zh,
   notify: notify.zh,
   errors: errors.zh,
-  system: system.zh,
 } as const
 
 const enUS = {
-  nav: {
-    home: 'Home',
-    messages: 'Messages',
-    friends: 'Friends',
-    aiAssistant: 'AI Assistant',
-    videoMeeting: 'Video Meeting',
-    devices: 'Devices',
-    settings: 'Settings',
-    profile: 'Profile',
-    groups: 'Groups',
-    files: 'Files',
-    webrtc: 'Audio/Video',
-  },
   shell: {
     list: {
       searchPlaceholder: 'Search conversations', add: 'Add', createGroup: 'Create group', addFriend: 'Add friend', joinGroup: 'Join group',
@@ -752,14 +684,6 @@ const enUS = {
     contacts: { friends: 'Friends', groups: 'Groups', requests: 'Requests', search: 'Search contacts', noFriends: 'No friends yet', noGroups: 'No groups yet', noMatch: 'No matching contacts', closePanel: 'Close', message: 'Message', removeFriend: 'Remove friend', confirmRemove: 'Remove this friend?', removeFailed: 'Failed to remove friend', notFriend: 'Not your friend', loadFailed: 'Failed to load profile', signature: 'Signature', region: 'Region', memberSince: 'Friends since', memberCount: '{n} members', roleOwner: 'Owner', roleAdmin: 'Admin', roleMember: 'Member', incomingRequests: 'Friend requests received', sentRequests: 'Friend requests sent', block: 'Block', unblock: 'Unblock', confirmBlock: 'Blocked users cannot message each other; friendship is kept. Block this user?', blockFailed: 'Action failed', remark: 'Remark', setRemark: 'Set remark', editRemark: 'Edit remark', remarkPlaceholder: 'A name only you can see', noRemark: 'Not set', nickname: 'Nickname', save: 'Save', cancel: 'Cancel' },
     settings: {
       title: 'Settings', appearance: 'Appearance', notifications: 'Notifications', account: 'Account & security', apps: 'Apps & access', about: 'About', theme: 'Theme', themeLight: 'Light', themeDark: 'Dark', themeAuto: 'System', language: 'Language', animations: 'Animations', particles: 'Particle background', notify: 'Desktop notifications', sound: 'Sounds', volume: 'Volume', privacy: 'Privacy', devices: 'Devices', logout: 'Log out', version: 'Version', downloads: 'Download the app', changePassword: 'Change password', changePasswordHint: 'Change it in the profile dialog', open: 'Open',
-      themeEditor: {
-        presetTitle: 'Color scheme', presetDefault: 'Default', presetDefaultDesc: 'The app’s default palette', presetCustom: 'Custom', presetCustomDesc: 'Pick your own colors',
-        colorsTitle: 'Custom colors', primary: 'Primary', accent: 'Accent', done: 'Done', hexInput: 'Hex color',
-        glassTitle: 'Glass effect', glassBase: 'Base color', blur: 'Blur', saturation: 'Saturation', borderOpacity: 'Border opacity',
-        advancedTitle: 'Advanced opacity', advancedHint: 'Per-layer opacity (0–100)', expand: 'Expand', collapse: 'Collapse',
-        groupDialog: 'Dialogs', groupBackground: 'Backgrounds', groupCard: 'Cards', groupPanel: 'Panels', groupAuxiliary: 'Auxiliary', groupOverlay: 'Overlays',
-        reset: 'Reset theme',
-      },
       blacklist: { title: 'Blocked users', hint: 'Blocked users and you cannot receive each other’s messages; the friendship is kept. You can unblock at any time.', empty: 'No blocked users', remove: 'Unblock', confirm: 'Confirm', cancel: 'Cancel', blockedAt: 'Blocked on {date}', removeFailed: 'Failed to unblock' },
       sounds: {
         title: 'Notification sound', hint: 'Played on new messages and notifications; selecting previews it', water: 'Water drop (built-in)', classic: 'Classic (synthesized)', custom: 'Custom',
@@ -844,26 +768,6 @@ const enUS = {
       successPleaseLogin: 'Account created. Please sign in.',
     },
   },
-  home: {
-    welcomeBack: 'Welcome back, {name}',
-    subtitle: 'This dashboard helps you access chat, AI, meetings and settings faster.',
-    openChat: 'Open Chat',
-    openAi: 'Open AI',
-    currentStatus: 'Current status',
-    accountAndDevice: 'Account & Devices',
-    commonActions: 'Common actions',
-    more: 'More',
-    friendsManage: 'Friends',
-    online: 'Online',
-    feature: {
-      chat: { title: 'Instant Chat', desc: 'Talk with friends and groups', badge: 'Core' },
-      ai: { title: 'AI Assistant', desc: 'Multi-turn conversation', badge: 'Efficiency' },
-      video: { title: 'Video Meeting', desc: 'Real-time voice/video', badge: 'Collab' },
-      friends: { title: 'Friends', desc: 'Contacts and requests', badge: 'Social' },
-      settings: { title: 'Settings', desc: 'Theme and preferences', badge: 'Config' },
-      open: 'Open',
-    },
-  },
   landing: {
     nav: {
       features: 'Features',
@@ -943,10 +847,6 @@ const enUS = {
     },
   },
   downloads: {
-    meta: {
-      title: 'Download Huanvae Chat',
-      description: 'Download the Windows, macOS, Linux and Android apps, or use the web app.',
-    },
     backToHome: 'Back to home',
     title: 'Download Huanvae Chat',
     subtitle: 'Current version {version}, released {date}.',
@@ -1072,12 +972,6 @@ const enUS = {
   },
   chat: {
     page: {
-      tabs: { friends: 'Friends', groups: 'Groups', files: 'Files', webrtc: 'Video' },
-      subTabs: {
-        friends: { main: 'Friends', new: 'New', sent: 'Sent' },
-        groups: { main: 'My Groups', invites: 'Invites' },
-        files: { main: 'My Files', upload: 'Upload' },
-      },
       avatarAlt: 'Avatar',
       settings: 'Settings',
       logout: 'Log out',
@@ -1404,11 +1298,9 @@ const enUS = {
   devices: devices.en,
   aiChat: aiChat.en,
   meeting: meeting.en,
-  editor: editor.en,
   filePreview: filePreview.en,
   notify: notify.en,
   errors: errors.en,
-  system: system.en,
 } as const
 
 export const messages = {

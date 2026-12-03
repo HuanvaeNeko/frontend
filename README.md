@@ -65,7 +65,7 @@ bun run start
 | 运行时 / 包管理 | Bun |
 | 核心 | React 19 + TypeScript 5.9 |
 | 状态管理 | Zustand（auth/chat/friends/groups/ws） |
-| UI 组件 | shadcn/ui + Radix UI |
+| UI 组件 | 自研 HIG 设计系统（`src/features/hig/design`，Apple HIG + Liquid Glass，见 [docs/HIG_UI.md](./docs/HIG_UI.md)） |
 | 样式 | Tailwind CSS v4 |
 | 动画 | Motion（原 Framer Motion）、GSAP、anime.js（落地页分工见 [docs/ANIMATION.md](./docs/ANIMATION.md)） |
 | 图形 | three.js（全站背景）、p5.js（落地页生成画布） |
@@ -93,14 +93,12 @@ bun run start
 │   │   ├── groups.ts        # 群聊 API
 │   │   ├── storage.ts       # 文件存储 API
 │   │   └── webrtc.ts        # WebRTC API
-│   ├── components/          # 组件
-│   │   ├── chat/            # 聊天相关组件
-│   │   ├── layout/          # 布局组件
-│   │   └── ui/              # UI 基础组件
-│   ├── views/               # 页面视图组件
-│   │   ├── ChatPage.tsx     # 统一聊天主界面
-│   │   ├── LoginView.tsx    # 登录视图
-│   │   └── ...
+│   ├── components/          # 与具体页面无关的通用组件（AppLink、ServiceWorkerUpdater、three.js 背景、markdown / 文件预览）
+│   ├── features/            # 按功能域拆分
+│   │   ├── hig/             # 登录后全部页面（/app/*）：HIG 设计系统 + 各页面
+│   │   ├── landing/         # 落地页
+│   │   ├── downloads/       # 下载页
+│   │   └── chat/ auth/ …    # 领域逻辑（store / hooks / api），界面在 hig/ 里
 │   ├── store/               # 状态管理
 │   │   ├── authStore.ts     # 认证状态
 │   │   ├── chatStore.ts     # 聊天状态
@@ -120,16 +118,13 @@ bun run start
 
 ## 💡 核心功能
 
-### 统一聊天界面（ChatPage）
+### 应用界面（`/app/*`，`src/features/hig`）
 
-**桌面端**：三栏布局设计
-- **左栏**: 功能切换（好友/群聊/文件/视频）
-- **中栏**: 会话列表/好友列表/群聊列表
-- **右栏**: 聊天窗口/WebRTC 面板
+登录后的全部页面按 Apple Human Interface Guidelines 实现，控制层使用 Liquid Glass：
+- **桌面端**：导航轨 + 玻璃列表栏 + 内容区
+- **移动端**：单栏，底部标签栏浮在内容之上
 
-**移动端**：单栏布局 + 底部导航
-- 会话列表视图 ↔ 聊天视图 切换
-- 底部 Tab 导航栏
+设计约定见 [docs/HIG_UI.md](./docs/HIG_UI.md)。
 
 ### 实时功能
 

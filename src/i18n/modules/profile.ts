@@ -5,7 +5,6 @@ export const profile = defineMessages(
   {
     // 对话框标题复用 shell.nav.profile，「修改密码」页签 / 按钮复用 shell.settings.changePassword
     description: '管理您的个人信息',
-    tabs: { basic: '基本信息', account: '账户信息' },
     /** 昵称还没加载出来时头像旁的占位名 */
     defaultName: '用户',
     success: '成功',
@@ -95,7 +94,6 @@ export const profile = defineMessages(
   },
   {
     description: 'Manage your personal information',
-    tabs: { basic: 'Basic info', account: 'Account' },
     defaultName: 'User',
     success: 'Success',
     retryLater: 'Please try again later',
