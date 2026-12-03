@@ -1,7 +1,9 @@
 /* 聊天窗口自己的样式。输入栏 / 气泡 / chips 都走工具类 + 设计 token，这里只放旧 Markdown 组件在气泡里的覆盖。 */
 
 /*
- * 文本消息复用旧 `components/ui/markdown`（react-markdown + GFM + KaTeX + highlight.js）。
+ * 文本消息复用旧 `components/ui/markdown`（react-markdown + GFM + KaTeX + highlight.js），渲染器按需加载
+ * （见 LazyMarkdown.tsx）：纯文本消息根本不加载它；有语法的消息水合前先按纯文本画（同样的 .hig-markdown 外层 + p，
+ * 走的就是下面这套覆盖），渲染器就绪后原位替换。
  * 它内部全是 Tailwind 工具类（`prose` 没装 typography 插件，等于无效），按聊天气泡重设：
  * - 气泡本身是 pre-wrap，软换行照常显示；段落 / 代码块的首尾外边距收到气泡内边距里；
  * - 自己的蓝气泡上，链接 / 行内代码 / 引用 / 表头换成半透明白，不然蓝底上看不清（同旧 globals.css 的 .message-own 覆盖）。
@@ -75,4 +77,33 @@
 }
 .hig-bubble[data-own='true'] .hig-markdown hr {
   border-color: rgba(255, 255, 255, 0.45);
+}
+
+/* 卡片里的 markdown 节点：一定是富文本，渲染器就绪前先画三条灰条占位（高度约等于两三行正文），不露出原始语法 */
+.hig-markdown-pending {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0;
+  animation: hig-breathe 1.2s ease-in-out infinite alternate;
+}
+.hig-markdown-pending > span {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--fill-tertiary);
+}
+.hig-markdown-pending > span:nth-child(2) {
+  width: 78%;
+}
+.hig-markdown-pending > span:nth-child(3) {
+  width: 46%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hig-markdown-pending {
+    animation: none;
+  }
+}
+.hig[data-reduce-motion='true'] .hig-markdown-pending {
+  animation: none;
 }

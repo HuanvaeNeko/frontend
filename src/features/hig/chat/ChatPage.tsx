@@ -7,6 +7,7 @@ import { useI18n } from '@/i18n/I18nProvider'
 import { useRouter } from '@/lib/navigation'
 import { ChatWindowPane } from '../chat-window/ChatWindowPane'
 import { ConversationListPane } from '../chat-list/ConversationListPane'
+import { useMarkdownPrewarm } from '../chat-window/LazyMarkdown'
 import { UI_ROUTES } from '../framework/routes'
 import { UiEmptyPane, UiPaneLoading, UiShell } from '../framework'
 
@@ -35,6 +36,9 @@ export default function ChatPage({ conversationId }: { conversationId?: string }
   const status = useRouteConversation(conversationId)
   const router = useRouter()
   const { t } = useI18n()
+  // Markdown 渲染器不在首屏包里：聊天页（列表或会话都行）水合后等空闲时后台预取一次，
+  // 用户真正点开含 Markdown 的会话时基本无感。省流量模式不预取。
+  useMarkdownPrewarm()
 
   useEffect(() => {
     if (status === 'missing') router.replace(UI_ROUTES.chat)
