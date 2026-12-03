@@ -1,4 +1,3 @@
-import { Markdown } from '@/components/ui/markdown'
 import { useI18n } from '@/i18n/I18nProvider'
 import { Text } from '../design'
 import { CardMessageView } from './CardMessageView'
@@ -6,6 +5,7 @@ import { FileMessageCard } from './FileMessageCard'
 import type { ChatMessage } from './fileUtils'
 import { ImageMessage } from './ImageMessage'
 import { GroupCardView, MeetingInviteView } from './SpecialMessageView'
+import { MessageMarkdown } from './LazyMarkdown'
 import { VideoMessage } from './VideoMessage'
 
 interface MessageContentProps {
@@ -27,7 +27,8 @@ export const PANEL_TYPES = new Set(['card', 'meeting_invite', 'group_card'])
 export const MEDIA_TYPES = new Set(['image', 'video'])
 
 /**
- * 按消息类型分发渲染。文本走旧版同一个 Markdown 渲染器（GFM / 公式 / 代码高亮，样式覆盖在 chatWindow.css）；
+ * 按消息类型分发渲染。文本走旧版同一个 Markdown 渲染器（GFM / 公式 / 代码高亮，样式覆盖在 chatWindow.css），
+ * 但渲染器是按需加载的（LazyMarkdown）：纯文本消息不加载，有语法的消息水合前先按纯文本画；
  * 图片 / 视频 / 文件 / 卡片 / 会议邀请 / 群名片之外一律显示「不支持的消息类型」；
  * 系统提示与撤回提示在 MessageBubble 那层就分流了。
  */
@@ -37,7 +38,7 @@ export function MessageContent({ message, isOwn, conversationType, onDownload, p
 
   switch (type) {
     case 'text':
-      return <Markdown className="hig-markdown">{message.message_content}</Markdown>
+      return <MessageMarkdown text={message.message_content} />
     case 'image':
       return <ImageMessage message={message} conversationType={conversationType} onDownload={onDownload && (() => onDownload(message))} previewToken={previewToken} />
     case 'video':

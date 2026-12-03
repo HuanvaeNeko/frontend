@@ -1,13 +1,13 @@
 // biome-ignore-all lint/suspicious/noArrayIndexKey: 卡片节点没有 id；卡片改版时整份内容随 rev 替换，不存在同一列表里的增删重排
 import { Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Markdown } from '@/components/ui/markdown'
 import { messagesApi } from '@/features/chat/api/messages'
 import { CARD_MAX_DEPTH, type CardNode, cardChildren, cardNum, cardStr, isKnownCardNode, parseCard } from '@/features/chat/lib/card'
 import { useI18n } from '@/i18n/I18nProvider'
 import { toAbsoluteApiUrl } from '@/lib/apiConfig'
 import { Button, Glyph, Text } from '../design'
 import { UiSpinner } from '../framework/panes'
+import { CardMarkdown } from './LazyMarkdown'
 
 /**
  * 可交互卡片消息的 Apple HIG 版。节点语义、交互请求体、按钮状态机全部照搬
@@ -117,7 +117,7 @@ function CardNodeView({ node, depth, form, setField, press }: { node: unknown; d
         </Text>
       )
     case 'markdown':
-      return <Markdown className="hig-markdown">{cardStr(node.text)}</Markdown>
+      return <CardMarkdown text={cardStr(node.text)} />
     case 'heading': {
       const level = node.level === 1 ? 15 : 14
       return (
